@@ -1,0 +1,79 @@
+using System.Text;
+using PaneDock.Core.Services;
+
+namespace PaneDock.App.Controls;
+
+internal sealed record BuiltInReleaseEntry(
+    Version Version,
+    string Date,
+    string Notes);
+
+/// <summary>
+/// Built-in changelog entries combined with live GitHub Releases notes (top 5).
+/// </summary>
+internal static class UpdateHistoryCatalog
+{
+    internal const int MaxDisplayedReleases = 5;
+
+    internal static IReadOnlyList<BuiltInReleaseEntry> Entries { get; } =
+    [
+        new(new Version(1, 2, 0), "2026-12-17",
+            "• 실행 시 백그라운드(12시간 주기)로 GitHub 최신 릴리스를 확인해 새 버전이 있으면 상단 아이콘 배지로 안내\n" +
+            "• 상단 아이콘 버튼으로 최근 5개 업데이트 내용 확인 및 릴리스/다운로드 링크 열기\n" +
+            "• 상단 'ⓘ 기능' 버튼으로 주요 기능 안내 창 표시"),
+        new(new Version(1, 1, 2), "2026-12-17",
+            "• 설치/재설치 전 실행 중이던 PaneDock이 있으면 완료 후 자동 재실행"),
+        new(new Version(1, 1, 1), "2026-12-17",
+            "• 루트 폴더 잠금 시 제자리 안전 교체, Modify 미설치 폴백 및 프로세스 종료 확인 보완"),
+        new(new Version(1, 1, 0), "2026-12-17",
+            "• 설치 시 Everything 미설치 PC 자동 설치 및 Setup 내장"),
+        new(new Version(1, 0, 0), "2026-11-27",
+            "• PaneDock V1.0.0 정식 릴리스 (다중 패널, Everything 검색, 폴더 분석, 일괄 변경, Git 상태 표시)")
+    ];
+
+    internal static string BuildSummaryText(
+        Version currentVersion, UpdateCheckResult? remote, int maxCount = MaxDisplayedReleases)
+    {
+        var normalizedCurrent = UpdateCheckService.NormalizeVersion(currentVersion);
+        var byVersion = new Dictionary<Version, (string Date, string Notes)>();
+
+        if (remote?.Succeeded == true)
+        {
+            foreach (var release in remote.Releases)
+            {
+                var ver = UpdateCheckService.NormalizeVersion(release.Version);
+                var date = release.PublishedAt?.ToLocalTime().ToString("yyyy-MM-dd") ?? "";
+                var notes = string.IsNullOrWhiteSpace(release.Notes)
+                    ? Entries.FirstOrDefault(e => e.Version == ver)?.Notes ?? release.Title
+                    : release.Notes;
+                byVersion[ver] = (date, notes.Trim());
+            }
+        }
+
+        foreach (var entry in Entries)
+        {
+            if (!byVersion.ContainsKey(entry.Version))
+                byVersion[entry.Version] = (entry.Date, entry.Notes);
+        }
+
+        var items = byVersion
+            .OrderByDescending(pair => pair.Key)
+            .Take(Math.Max(1, maxCount))
+            .ToArray();
+
+        var sb = new StringBuilder();
+        for (var i = 0; i < items.Length; i++)
+        {
+            var (version, (date, notes)) = items[i];
+            var tag = version > normalizedCurrent ? " [새 버전]"
+                : version == normalizedCurrent ? " [현재 버전]" : "";
+            var datePart = string.IsNullOrWhiteSpace(date) ? "" : "  " + date;
+            sb.Append($"V{version}{datePart}{tag}");
+            sb.AppendLine();
+            sb.AppendLine(notes);
+            if (i + 1 < items.Length)
+                sb.AppendLine();
+        }
+        return sb.ToString().TrimEnd();
+    }
+}

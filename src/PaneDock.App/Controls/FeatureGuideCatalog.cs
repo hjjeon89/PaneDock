@@ -1,0 +1,61 @@
+namespace PaneDock.App.Controls;
+
+internal sealed record FeatureGuideItem(string Title, string Description);
+
+internal sealed record FeatureGuideGroup(string Title, IReadOnlyList<FeatureGuideItem> Items);
+
+/// <summary>
+/// Structured feature overview shown by <see cref="FeatureGuideWindow"/>.
+/// Keep descriptions aligned with implemented PaneDock capabilities.
+/// </summary>
+internal static class FeatureGuideCatalog
+{
+    internal static IReadOnlyList<FeatureGuideGroup> Groups { get; } =
+    [
+        new("1. 다중 패널 · 레이아웃 · 탭",
+        [
+            new("1~4개 패널과 6가지 레이아웃",
+                "단일(1), 좌우·상하 2분할(2↔/2↕), 3분할 2종(3L/3T), 2×2 4분할(4)을 지원하며 분할선 드래그로 크기를 조절합니다. 레이아웃별 분할 비율은 각각 저장됩니다."),
+            new("패널별 독립 탭 및 드래그 이동",
+                "각 패널에서 독립 탭을 열고 탭 머리글을 끌어 같은 패널 내 순서를 바꾸거나 다른 패널로 이동할 수 있습니다. 우클릭 메뉴로 탭 복제 및 패널 이동도 지원합니다."),
+            new("작업공간 자동 저장 · 복원",
+                "종료 시 패널 배치, 탭 경로, 보기 설정(필터·숨김·정렬), 창 위치·크기, 테마를 %APPDATA%\\PaneDock\\workspace.json에 저장해 다음 실행 시 복원합니다.")
+        ]),
+        new("2. 탐색 · 경로 · 파일 목록",
+        [
+            new("Breadcrumb 경로 & 주소창 cmd 실행",
+                "상위 폴더 클릭 이동과 Ctrl+L / Alt+D / F4 직접 경로 입력을 지원합니다. 주소창에 cmd 또는 cmd.exe를 입력하면 현재 폴더를 작업 디렉터리로 명령 프롬프트를 엽니다."),
+            new("폴더 트리 · 정렬 · 이름으로 빠른 선택",
+                "패널별 폴더 트리와 폴더 우선 정렬(이름·확장자·크기·유형·수정/생성 날짜)을 제공합니다. 파일 목록에서 영문자(A–Z)를 입력하면 해당 이름으로 빠르게 선택 이동합니다."),
+            new("실시간 감시 & 네트워크 공유 복구",
+                "외부 파일 생성·수정·삭제·이름 변경과 드라이브 연결 변화를 자동 감지합니다. UNC 및 매핑 드라이브가 일시 단절돼도 경로와 선택을 유지한 채 복구 후 자동 갱신합니다.")
+        ]),
+        new("3. 빠른 파일 검색 (Everything 연동)",
+        [
+            new("상단 통합 검색 & Everything 인덱스",
+                "상단 검색창에 입력하면 Everything(일반 버전) 인덱스를 조회해 약 230ms 후 결과 팝업을 표시합니다. *.pdf 등 Everything 문법과 현재 폴더/전체 PC 범위 지정을 지원합니다."),
+            new("미연결 안내 및 직접 검색",
+                "Everything이 실행되지 않았거나 서비스 세션에만 있는 경우 원인을 안내하며, 필요 시 '직접 검색(느림)'을 선택해 디스크를 직접 검색할 수 있습니다."),
+            new("검색 결과 정리",
+                "검색 결과에서 Ctrl/Shift 다중 선택, Ctrl+A 전체 선택, Delete 휴지통 이동, 파일 실행 및 '위치 열기'를 바로 수행할 수 있습니다.")
+        ]),
+        new("4. 파일 작업 · 일괄 변경 · 폴더 분석",
+        [
+            new("Windows Shell 작업 & 우클릭 메뉴",
+                "복사·잘라내기·붙여넣기, 이름 변경, 새 폴더/새 파일(0B, 덮어쓰기 차단), 휴지통/영구 삭제와 Windows 클래식 Shell 우클릭 메뉴(Shift+F10)를 지원하며 완료·미완료 건수를 안내합니다."),
+            new("복사 전용 드래그 앤 드롭",
+                "파일 목록에서 다른 패널·폴더·탭으로 끌어 놓으면 항상 복사(Copy)만 수행해 원본을 보호합니다(탭 머리글 드래그만 이동)."),
+            new("일괄 파일명 · 확장자 변경",
+                "상단 '일괄 변경' 창에서 여러 파일의 문자열 치환, 접두사·접미사 추가, 확장자 일괄 변경·제거를 미리보기하고 충돌을 사전 차단합니다. 마지막 변경 되돌리기도 지원합니다."),
+            new("하단 폴더 분석 요약",
+                "활성 패널에서 폴더를 하나 이상 선택하면 하단에 파일 수·하위 폴더 수·총용량을 자동 계산해 표시하며, 클릭 시 폴더별 상세 내역 팝업을 펼칩니다.")
+        ]),
+        new("5. Git 상태 · 테마 · 단축키",
+        [
+            new("Git 브랜치 & 파일 상태 오버레이",
+                "Git CLI가 설치된 환경에서 현재 브랜치를 표시하고, 파일·폴더 아이콘 왼쪽 아래에 상태(✓ 정상, ● 수정, + 스테이징, ? 미추적, ! 충돌)를 표시합니다."),
+            new("Light / Dark 테마 · 단축키 · 버전 확인",
+                "상단 테마 버튼으로 Light/Dark 모드를 전환하고, '?' 버튼(F1)으로 단축키 목록을, 상단 동기화 아이콘 버튼으로 새 버전 여부와 최신 변경 내용을 확인할 수 있습니다.")
+        ])
+    ];
+}
