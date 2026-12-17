@@ -83,7 +83,9 @@ public sealed class WorkspaceSessionStore
             ActivePaneNumber = session.ActivePaneNumber is >= 1 and <= 4
                 ? session.ActivePaneNumber : 1,
             IsDarkTheme = session.IsDarkTheme,
-            WindowPlacement = SafeWindowPlacement(session.WindowPlacement)
+            WindowPlacement = SafeWindowPlacement(session.WindowPlacement),
+            LastUpdateCheckUtc = SafeUtcTimestamp(session.LastUpdateCheckUtc),
+            LatestKnownVersion = SafeVersionString(session.LatestKnownVersion)
         };
 
         foreach (var (layout, ratios) in session.LayoutRatios ?? [])
@@ -125,6 +127,25 @@ public sealed class WorkspaceSessionStore
             result.ActivePaneNumber = 1;
 
         return result;
+    }
+
+    private static DateTime? SafeUtcTimestamp(DateTime? value)
+    {
+        if (value is null)
+            return null;
+        var utc = value.Value.Kind == DateTimeKind.Utc
+            ? value.Value
+            : value.Value.ToUniversalTime();
+        return utc.Year is >= 2020 and <= 2100 ? utc : null;
+    }
+
+    private static string? SafeVersionString(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length > 32)
+            return null;
+        return UpdateCheckService.TryParseVersion(value, out var parsed)
+            ? parsed!.ToString()
+            : null;
     }
 
     private static double SafeRatio(double value) =>

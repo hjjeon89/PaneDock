@@ -23,6 +23,8 @@ public partial class MainWindow : Window
     private readonly DriveChangeDetector _driveChangeDetector = new();
     private bool _driveCheckRunning;
     private readonly FolderAnalysisService _folderAnalysis = new();
+    private readonly UpdateCheckService _updateCheckService = new();
+    private readonly CancellationTokenSource _updateCheckCancellation = new();
     private readonly Dictionary<PaneLayout, PaneSplitRatios> _layoutRatios = [];
     private Grid? _columnSplitGrid;
     private Grid? _rowSplitGrid;
@@ -36,6 +38,11 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _folderAnalysisCancellation;
     private int _folderAnalysisGeneration;
     private FeatureGuideWindow? _featureGuideWindow;
+    private UpdateNotesWindow? _updateNotesWindow;
+    private UpdateCheckResult? _lastUpdateCheckResult;
+    private DateTime? _lastUpdateCheckUtc;
+    private string? _latestKnownVersion;
+    private readonly Version _appVersion;
 
     // Dispatch explorer shortcuts at the window level, before focusable
     // controls (DataGrid, TabControl, breadcrumb buttons) can consume them.
@@ -75,6 +82,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         var version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        _appVersion = UpdateCheckService.TryParseVersion(version, out var parsedVersion)
+            ? parsedVersion!
+            : new Version(1, 0, 0);
         Title = $"PaneDock V{version}";
         SourceInitialized += (_, _) =>
         {
@@ -85,6 +95,10 @@ public partial class MainWindow : Window
         SearchPanel.OwnerWindow = this;
         var session = _sessionStore.Load();
         RestoreWindowPlacement(session?.WindowPlacement);
+        _lastUpdateCheckUtc = session?.LastUpdateCheckUtc;
+        _latestKnownVersion = session?.LatestKnownVersion;
+        if (UpdateCheckService.TryParseVersion(_latestKnownVersion, out var knownVersion))
+            ApplyUpdateIndicator(knownVersion);
         if (session is not null)
         {
             foreach (var (layout, ratio) in session.LayoutRatios)
@@ -232,10 +246,12 @@ public partial class MainWindow : Window
             ScheduleSessionSave();
             ResizeSearchPopup();
         };
-        Loaded += (_, _) =>
+        Loaded += async (_, _) =>
         {
             ResizeSearchPopup();
             _driveCheckTimer.Start();
+            if (UpdateCheckService.ShouldAutoCheck(_lastUpdateCheckUtc, DateTime.UtcNow))
+                await RefreshUpdateStatusAsync(scheduleSave: true);
         };
         StateChanged += (_, _) => ScheduleSessionSave();
         Closing += (_, args) =>
@@ -246,6 +262,7 @@ public partial class MainWindow : Window
                 return;
             }
             _closing = true;
+            _updateCheckCancellation.Cancel();
             SearchPanel.Shutdown();
             _folderAnalysisTimer.Stop();
             _driveCheckTimer.Stop();
@@ -256,6 +273,7 @@ public partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
+            _updateCheckCancellation.Dispose();
             foreach (var pane in _panes)
                 pane.Dispose();
         };
@@ -292,6 +310,73 @@ public partial class MainWindow : Window
         };
         _featureGuideWindow = window;
         window.Show();
+    }
+
+    private void UpdateStatus_Click(object sender, RoutedEventArgs e)
+    {
+        FolderBreakdownPopup.IsOpen = false;
+        ShortcutHelpPopup.IsOpen = false;
+        if (!SearchPanel.IsDeletionRunning)
+            SearchPopup.IsOpen = false;
+
+        if (_updateNotesWindow is not null)
+        {
+            if (_updateNotesWindow.WindowState == WindowState.Minimized)
+                _updateNotesWindow.WindowState = WindowState.Normal;
+            _updateNotesWindow.Activate();
+            return;
+        }
+
+        var window = new UpdateNotesWindow(
+            _appVersion,
+            _lastUpdateCheckResult,
+            ct => RefreshUpdateStatusAsync(scheduleSave: true, ct))
+        {
+            Owner = this
+        };
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_updateNotesWindow, window))
+                _updateNotesWindow = null;
+        };
+        _updateNotesWindow = window;
+        window.Show();
+    }
+
+    private async Task<UpdateCheckResult> RefreshUpdateStatusAsync(
+        bool scheduleSave, CancellationToken cancellationToken = default)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+            _updateCheckCancellation.Token, cancellationToken);
+        var result = await _updateCheckService.CheckForUpdatesAsync(_appVersion, linked.Token);
+        if (_closing || linked.IsCancellationRequested)
+            return result;
+
+        _lastUpdateCheckResult = result;
+        if (result.Succeeded)
+        {
+            _lastUpdateCheckUtc = DateTime.UtcNow;
+            _latestKnownVersion = result.LatestRelease?.Version.ToString();
+            ApplyUpdateIndicator(result.IsUpdateAvailable ? result.LatestRelease?.Version : null);
+            if (scheduleSave)
+                ScheduleSessionSave();
+        }
+        return result;
+    }
+
+    private void ApplyUpdateIndicator(Version? availableVersion)
+    {
+        if (availableVersion is not null && availableVersion > _appVersion)
+        {
+            UpdateBadgeDot.Visibility = Visibility.Visible;
+            UpdateStatusButton.ToolTip =
+                $"새 버전 V{availableVersion} 출시 · 클릭하여 변경 내용 및 다운로드 확인";
+        }
+        else
+        {
+            UpdateBadgeDot.Visibility = Visibility.Collapsed;
+            UpdateStatusButton.ToolTip = "새 버전 확인 · 최신 변경 내용";
+        }
     }
 
     private void ShortcutHelp_Click(object sender, RoutedEventArgs e) =>
@@ -653,6 +738,8 @@ public partial class MainWindow : Window
                         FirstRow = pair.Value.FirstRow
                 }),
                 WindowPlacement = CaptureWindowPlacement(),
+                LastUpdateCheckUtc = _lastUpdateCheckUtc,
+                LatestKnownVersion = _latestKnownVersion,
                 Panes = _panes.Select(pane => pane.CaptureSession()).ToList()
             });
         }

@@ -11,6 +11,8 @@ public sealed class WorkspaceSession
     // Separate ratios per layout, so switching between layouts does not discard sizing.
     public Dictionary<PaneLayout, PaneSplitRatios> LayoutRatios { get; set; } = [];
     public WindowPlacementSession? WindowPlacement { get; set; }
+    public DateTime? LastUpdateCheckUtc { get; set; }
+    public string? LatestKnownVersion { get; set; }
     public List<PaneSession> Panes { get; set; } = [];
 }
 

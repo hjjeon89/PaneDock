@@ -32,6 +32,8 @@
              Link="ShortcutHelpCatalog.cs" />
     <Compile Include="..\..\src\PaneDock.App\Controls\FeatureGuideCatalog.cs"
              Link="FeatureGuideCatalog.cs" />
+    <Compile Include="..\..\src\PaneDock.App\Controls\UpdateHistoryCatalog.cs"
+             Link="UpdateHistoryCatalog.cs" />
     <Using Include="System.IO" />
   </ItemGroup>
 </Project>

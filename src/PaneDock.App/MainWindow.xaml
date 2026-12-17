@@ -70,6 +70,21 @@
                         ToolTip="PaneDock 주요 기능 안내 창 열기"
                         AutomationProperties.Name="기능 안내"
                         Click="FeatureGuide_Click"/>
+                <Button x:Name="UpdateStatusButton" Width="30" Height="28" MinHeight="0"
+                        Padding="0" Margin="0,0,6,0"
+                        ToolTip="새 버전 확인 · 최신 변경 내용"
+                        AutomationProperties.Name="버전 및 변경 내용 확인"
+                        Click="UpdateStatus_Click">
+                    <Grid Width="28" Height="26">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                   Text="&#xE895;"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Ellipse x:Name="UpdateBadgeDot" Width="7" Height="7"
+                                 HorizontalAlignment="Right" VerticalAlignment="Top"
+                                 Margin="0,3,3,0" Visibility="Collapsed"
+                                 Fill="{DynamicResource AccentBrush}"/>
+                    </Grid>
+                </Button>
                 <Button x:Name="ShortcutHelpButton" Content="?" Width="30" Height="28" MinHeight="0"
                         Padding="0" Margin="0,0,8,0" FontSize="15" FontWeight="Bold"
                         ToolTip="단축키 도움말 (F1)"
