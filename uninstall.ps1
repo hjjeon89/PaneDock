@@ -19,7 +19,7 @@ try {
     $present = @(Get-PaneDockInstallFiles $root)
     $managed = @(Read-PaneDockManifest $root)
     if (-not $PSCmdlet.ShouldProcess($root, 'Remove managed PaneDock files, Start menu shortcuts, and the Windows app entry')) { return }
-    if (Get-Process -Name PaneDock -ErrorAction SilentlyContinue) { throw 'Close PaneDock before uninstalling it.' }
+    [void] (Stop-PaneDockProcesses)
 
     # Keep the removal scripts available for retry if a managed binary is locked.
     $removalScripts = @('uninstall.ps1', 'uninstall.cmd', 'install-files.ps1')
@@ -56,7 +56,12 @@ try {
         }
     }
     if (@(Get-ChildItem -LiteralPath $root -Force).Count -eq 0) {
-        Remove-Item -LiteralPath $root -Force
+        try {
+            Remove-Item -LiteralPath $root -Force
+        }
+        catch {
+            Write-Warning "All PaneDock files were removed, but the empty folder '$root' is currently open in another program and could not be deleted."
+        }
     }
     Write-Host 'PaneDock uninstalled. User settings in AppData and unmanaged files were preserved.'
 }

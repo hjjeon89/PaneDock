@@ -134,6 +134,32 @@ public sealed class ExplorerKeyboardShortcutsTests
             "The help opening gesture should be shown.");
     }
 
+    [TestMethod]
+    public void FeatureGuideCatalogCoversCoreCapabilities()
+    {
+        Assert.IsTrue(FeatureGuideCatalog.Groups.Count >= 4,
+            "Feature guide should organize capabilities into multiple groups.");
+        foreach (var group in FeatureGuideCatalog.Groups)
+        {
+            Assert.IsFalse(string.IsNullOrWhiteSpace(group.Title));
+            Assert.IsTrue(group.Items.Count > 0, $"Group '{group.Title}' has no items.");
+            foreach (var item in group.Items)
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(item.Title));
+                Assert.IsFalse(string.IsNullOrWhiteSpace(item.Description));
+            }
+        }
+
+        var allText = string.Join("\n", FeatureGuideCatalog.Groups
+            .SelectMany(group => group.Items)
+            .Select(item => item.Title + " " + item.Description));
+        foreach (var keyword in new[] { "패널", "탭", "Everything", "일괄", "폴더 분석", "Git", "단축키" })
+        {
+            StringAssert.Contains(allText, keyword,
+                $"Feature guide should describe '{keyword}'.");
+        }
+    }
+
     private static void Check(Key key, ModifierKeys modifiers, ExplorerShortcutAction expected,
         bool fileFocused = false, bool editingText = false) =>
         Assert.AreEqual(expected,

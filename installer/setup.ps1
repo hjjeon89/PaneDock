@@ -12,15 +12,18 @@ $ErrorActionPreference = 'Stop'
 $lock = Enter-PaneDockMaintenance
 try {
     $defaultRoot = Join-Path $env:LOCALAPPDATA 'Programs\PaneDock'
-    $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'PaneDock.lnk'
+    $programs = [Environment]::GetFolderPath('Programs')
     $legacyRoot = $null
     $legacyWorkingDirectory = $null
-    if (Test-Path -LiteralPath $shortcut -PathType Leaf) {
-        $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
-        if ([IO.Path]::GetFileName($link.TargetPath) -eq 'PaneDock.exe') {
-            $legacyRoot = Split-Path -Parent $link.TargetPath
-            if ($link.WorkingDirectory -and (Test-PaneDockAppShortcut $link $link.WorkingDirectory)) {
-                $legacyWorkingDirectory = $link.WorkingDirectory
+    if ($programs) {
+        $shortcut = Join-Path $programs 'PaneDock.lnk'
+        if (Test-Path -LiteralPath $shortcut -PathType Leaf) {
+            $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+            if ([IO.Path]::GetFileName($link.TargetPath) -eq 'PaneDock.exe') {
+                $legacyRoot = Split-Path -Parent $link.TargetPath
+                if ($link.WorkingDirectory -and (Test-PaneDockAppShortcut $link $link.WorkingDirectory)) {
+                    $legacyWorkingDirectory = $link.WorkingDirectory
+                }
             }
         }
     }
@@ -28,19 +31,31 @@ try {
         Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ $script:PaneDockManifestName) -PathType Leaf) } |
         Select-Object -First 1
 
-    if ($Action -eq 'Install' -and $installedRoot) {
-        throw 'PaneDock is already installed. Select Modify to update or repair it.'
-    }
-    if ($Action -ne 'Install' -and -not $installedRoot) {
-        throw 'PaneDock is not installed. Select Install first.'
-    }
-
     if ($Action -eq 'Uninstall') {
+        if (-not $installedRoot) {
+            Write-Host 'PaneDock is not currently installed.'
+            return
+        }
         & (Join-Path $PSScriptRoot 'uninstall.ps1') -InstallDirectory $installedRoot -WhatIf:$WhatIfPreference
     }
     else {
+        if ($Action -eq 'Install' -and $installedRoot) {
+            Write-Host "Existing PaneDock installation detected at $installedRoot. Updating..."
+        }
+        elseif ($Action -eq 'Modify' -and -not $installedRoot) {
+            Write-Host "PaneDock is not currently installed. Installing to $defaultRoot..."
+        }
         $root = if ($installedRoot) { $installedRoot } else { $defaultRoot }
-        & (Join-Path $PSScriptRoot 'install.ps1') -InstallDirectory $root -Package (Join-Path $PSScriptRoot 'payload.zip') -WhatIf:$WhatIfPreference
+        $everythingSetup = Join-Path $PSScriptRoot $script:EverythingInstallerName
+        $installParameters = @{
+            InstallDirectory = $root
+            Package = (Join-Path $PSScriptRoot 'payload.zip')
+            WhatIf = $WhatIfPreference
+        }
+        if (Test-Path -LiteralPath $everythingSetup -PathType Leaf) {
+            $installParameters['EverythingInstaller'] = $everythingSetup
+        }
+        & (Join-Path $PSScriptRoot 'install.ps1') @installParameters
     }
 }
 finally {

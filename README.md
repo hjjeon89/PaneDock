@@ -5,11 +5,11 @@
 Windows 11 스타일의 한 화면에서 1~4개 파일 탐색 패널을 자유롭게 배치하고,
 폴더 분석, 대량 이름·확장자 변경, 빠른 파일 검색을 통합하는 것을 목표로 합니다.
 
-**[PaneDock V1.0.0 다운로드 (Windows x64)](https://github.com/hjjeon89/PaneDock/releases/download/PaneDockV1.0.0/PaneDock-Setup-V1.0.0.exe)**
+**[PaneDock V1.1.2 다운로드 (Windows x64)](https://github.com/hjjeon89/PaneDock/releases/download/PaneDockV1.1.2/PaneDock-Setup-V1.1.2.exe)**
 
 <img src="src/PaneDock.App/Assets/PaneDock.png" width="96" alt="PaneDock 프로그램 아이콘" />
 
-## 개발 진행 현황 (2026-11-24)
+## 개발 진행 현황 (2026-12-17)
 
 | 개발 단계 | 상태 | 주요 내용 |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ Windows 11 스타일의 한 화면에서 1~4개 파일 탐색 패널을 자유�
 - 패널별 독립 탭, 경로, 뒤로/앞으로 및 필터·숨김 항목 상태
 - **PC** 버튼으로 내 PC 목록 복귀, Breadcrumb/주소 입력/상위 폴더 이동
 - **Breadcrumb 경로 탐색**: 주소의 드라이브/상위 폴더를 클릭해 이동, 펜(✎) 버튼이나 Ctrl+L로 전체 경로 직접 입력. Enter 이동 / Esc 취소. 경로 입력란에 정확히 `cmd` 또는 `cmd.exe`를 입력하면 **현재 패널 폴더를 작업 디렉터리로 하여 명령 프롬프트 실행** (내 PC에서는 사용자 홈 폴더)
-- **단축키 도움말**: 창 오른쪽 상단의 **? 버튼** 또는 **F1**로 단축키 목록을 창 안의 팝업으로 표시. 탐색·검색, 파일·폴더, 탭 관리, 도움말 항목별로 분류하여 스크롤할 수 있음. F1·Esc·닫기(×) 버튼으로 닫거나 팝업 바깥을 클릭해 닫을 수 있음. 현재 구현된 탐색기 단축키 목록과 도움말 항목의 일치 여부를 자동 테스트로 확인
+- **주요 기능 안내 창 & 단축키 도움말**: 창 오른쪽 상단의 **ⓘ 기능** 버튼으로 다중 패널·탭·검색·일괄 변경·폴더 분석·Git 등 전체 기능 안내 창을 띄워 확인할 수 있으며(Esc 닫기), **?** 버튼 또는 **F1**로 단축키 목록을 창 안의 팝업으로 표시. 탐색·검색, 파일·폴더, 탭 관리, 도움말 항목별로 분류하여 스크롤할 수 있음. F1·Esc·닫기(×) 버튼으로 닫거나 팝업 바깥을 클릭해 닫을 수 있음. 현재 구현된 탐색기 단축키 목록과 도움말 항목의 일치 여부를 자동 테스트로 확인
 - **탐색기 단축키**: **Backspace / Alt+←** 이전 방문 폴더, **Alt+→** 앞으로, **Alt+↑** 상위 폴더, **F5 / Ctrl+R** 새로 고침, **Ctrl+L / Alt+D / F4** 주소 편집, **Ctrl+F** 폴더 필터, **Ctrl+E / F3** 전체 검색, **Ctrl+T / Ctrl+W / Ctrl+Tab / Ctrl+Shift+Tab** 탭 조작, **F6** 파일 목록/폴더 트리 포커스 변경. 파일 목록에서는 Enter 열기, Ctrl+A 모두 선택, F2 이름 변경, Ctrl+C/X/V 복사·잘라내기·붙여넣기, Delete/Ctrl+D 휴지통 삭제, Shift+Delete 확인 후 영구 삭제, Alt+Enter 속성, Shift+F10 컨텍스트 메뉴를 지원. Ctrl+Shift+N 새 폴더, Ctrl+Alt+N 새 파일 및 Ctrl+V 붙여넣기는 패널 전체에서 사용 가능. 주소/필터 입력 중 Backspace·Delete·Ctrl+C/X/V 등은 기본 텍스트 편집 동작을 유지하지만, **Ctrl+T/W 및 Ctrl+Tab 계열의 탭 단축키는 계속 사용 가능**
 - 각 패널의 **폴더 트리**에서 드라이브와 하위 폴더 탐색. 펼친 폴더를 비동기로 읽고 현재 탭의 경로에 맞춰 트리 선택 갱신
 - **이름 / 확장자 / 크기 / 유형 / 수정 날짜 / 생성 날짜** 목록과 열 정렬. **Windows 연결 프로그램의 실제 파일 형식 아이콘**을 Shell에서 조회해 확장자·폴더·드라이브별로 캐시(최대 256종), 불러올 수 없을 때 기존 종류별 경량 아이콘 표시. 개별 실행 파일 고유 임베디드 아이콘은 후속 검토
@@ -101,9 +101,10 @@ PaneDock 종료 후 이 파일을 삭제하면 됩니다. 비율은 10%~90% 범�
 `현재 폴더` 또는 직접 경로 입력으로 범위를 제한할 수 있습니다.
 하단은 폴더 분석 요약만 표시하며 별도 전체 검색 버튼을 두지 않습니다.
 
-1. [Everything 공식 다운로드](https://www.voidtools.com/downloads/)에서 **일반 버전**
-   (1.4.1 이상, IPC 지원)을 설치하고 실행합니다. Lite 버전은 IPC를 지원하지 않습니다.
-   PaneDock는 Everything 프로그램이나 인덱스를 자동으로 설치·생성하지 않습니다.
+1. 설치 프로그램(`PaneDock-Setup-V<버전>.exe` 또는 `install.ps1`)이 대상 PC에 **일반 버전 Everything**(IPC 지원)이
+   있는지 확인하고, 없으면 공식 Everything 1.4.1 (x64) 설치 파일로 무인 설치(`/S`, 서비스·자동 실행 등록)한 뒤
+   백그라운드(`-startup`)로 즉시 실행합니다. (Lite 버전은 IPC를 지원하지 않으므로 일반 버전을 설치합니다.
+   수동 설치는 [Everything 공식 다운로드](https://www.voidtools.com/downloads/)에서 받을 수 있습니다.)
 2. Everything **데스크톱 앱이 현재 Windows 사용자 세션에서 IPC 연결 가능한 상태**이면 **상단 검색창**에 문자를 입력한 뒤 약 **230ms** 후
    결과를 자동 갱신합니다. `*.pdf`, 공백으로 단어 AND 검색 등 Everything 검색 문법을 지원합니다.
 3. 검색 위치를 비워두면 **Everything에 인덱싱된 모든 위치**를 찾습니다.
@@ -122,7 +123,8 @@ PaneDock 종료 후 이 파일을 삭제하면 됩니다. 비율은 10%~90% 범�
 **오픈소스 배포:** 공식 SDK의 64비트 IPC 클라이언트 `Everything64.dll`을
 PaneDock와 함께 배포합니다. MIT 라이선스 및 관련 저작권 고지 파일은
 `src/PaneDock.App/Native/Everything.LICENSE.txt`입니다.
-Everything 본체와 데이터베이스는 PaneDock 배포에 포함하지 않습니다.
+단독 배포용 `PaneDock-Setup-V<버전>.exe`에는 미수정 공식 `Everything-1.4.1.1032.x64-Setup.exe`가 포함되며,
+인덱스 데이터베이스는 PaneDock 배포에 포함하지 않습니다.
 
 **검색 결과 정리 및 삭제:** 검색 결과는 **Ctrl/Shift 다중 선택**과 **Ctrl+A 전체 선택**을
 지원합니다. 여러 파일을 선택한 뒤 **Delete** 또는 검색 팝업 내 **선택 삭제**를 누르면
@@ -165,6 +167,12 @@ Everything 본체와 데이터베이스는 PaneDock 배포에 포함하지 않�
 외부 프로그램이 동일 시점에 파일을 수정하는 환경에서는 별도 백업이 권장됩니다.
 
 ### 검증 현황
+
+- 2026-12-17 **V1.1.2 재설치 후 자동 재실행 추가**: 설치/재설치 전 실행 중이던 `PaneDock`을 종료(`Stop-PaneDockProcesses`)한 경우 완료 후 새 `PaneDock.exe`를 자동 재실행(`Start-PaneDockExecutable`)하도록 보완. `PaneDock-Setup-V1.1.2.exe` 빌드, `Installer.Tests.ps1`(종료·재실행 검증 포함) 및 **MSTest 81/81 통과**.
+
+- 2026-12-17 **V1.1.1 설치/재설치 안정화 수정**: 미설치 상태에서 `Modify` 선택 시 기본 경로로 새로 설치(`Install` 시 기존 설치 업데이트)하도록 `setup.ps1`을 개선하고, `Stop-PaneDockProcesses` 종료 확인 오류를 수정. 또한 대상 루트 폴더 핸들이 다른 프로그램에 열려 `Move-Item`이 공유 위반(Win32 오류 32)을 내는 환경에서도 안전하게 교체하도록 `Move-PaneDockStagingToTarget` 제자리 교체·백업 복구 폴백과 `uninstall.ps1` 빈 루트 잠금 경고를 추가. `PaneDock-Setup-V1.1.1.exe` 빌드, `Installer.Tests.ps1`(잠긴 루트 디렉터리 교체 검증 포함) 및 **MSTest 81/81 통과**.
+
+- 2026-12-17 **안정화 · Everything 자동 설치 및 주요 기능 안내 창 추가**: `install-files.ps1`/`install.ps1`에 Everything 일반 버전 감지(레지스트리·실행 프로세스·Windows 서비스·PATH·기본 폴더 및 IPC 미지원 Lite 버전 구분), 공식 `Everything-1.4.1.1032.x64-Setup.exe` SHA-256 검증·무인 설치(`/S`, 서비스·자동 실행 등록) 및 백그라운드(`-startup`) 즉시 시작을 추가. `installer/build-installer.ps1`·`Setup.cs`·`setup.ps1`을 통해 `PaneDock-Setup-V1.1.0.exe`에 공식 Everything 설치 파일을 내장하고, UAC 취소/오프라인 시 경고 후 PaneDock 설치를 계속 진행하도록 보완. 상단 **ⓘ 기능** 버튼으로 `FeatureGuideWindow` 주요 기능 안내 창을 띄우는 UI와 `FeatureGuideCatalog`·`Installer.Tests.ps1` 검증을 추가했으며, 설치·재설치·제거 시 실행 중인 `PaneDock` 프로세스를 정상 종료 후 교체(`Stop-PaneDockProcesses`)하도록 보완. **Release 빌드·MSTest 81/81 통과** (미설치 클린 PC에서의 실기 무인 설치는 별도 확인 필요).
 
 - 2026-11-24 **PERF-01 대형 worktree·SMB 실기**: 격리된 실제 linked worktree 추적 20,000개, staged 500/modified 500/untracked 1,000. Git CLI status 357~372ms, ls-files 64~73ms; GitStatusService 전체 551ms, 네 패널 캐시 요청 2ms(동일 스냅샷). 최신 Release에 worktree와 실제 로컬 SMB 매핑 10,000개 동시 표시 확인(시작~UI 자동화 확인 약 7.9초). 로컬/UNC/매핑 메타데이터 열거 47/851/746ms. 2,000건 변경 후 10,500개 수렴 3.2초, 10,000건 변경 후 11,500개 수렴 4.1초(변경 쓰기 종료 이후), 선택 보존. 매핑 해제 감지 약 1.0초, 단절 중 100개 추가 후 재매핑·11,600개 복구 약 3.9초, 선택 보존. 두 패널 UIA 스크롤 끝/처음 왕복 40/44ms, 앱 응답 정상. 별도 NTFS 폴더 목록 조회 ACL 거부 시 실제 UnauthorizedAccessException 및 원복 후 100개 스냅샷 확인. 실제 linked worktree/동시 캐시/force 새로고침 회귀 테스트 추가. 외부 물리 장비 장애는 미검증이며 수치는 테스트 PC 참고값.
 
@@ -241,21 +249,30 @@ Phase 3~6의 기본 기능은 제공하지만 **탭·파일 드래그 실제 실
 
 ## 요구 환경
 
-- Windows 10/11 (Windows 11 권장)
-- .NET 10 SDK (개발 및 빌드)
-- Visual Studio의 .NET 데스크톱 개발 구성 요소 또는 Windows에서 실행 가능한 .NET CLI
-- Git 상태 아이콘은 **Git CLI(선택 사항)**가 PATH에 있을 때 동작. Git이 없어도 파일 탐색, 검색, 복사 기능은 그대로 사용 가능
+- Windows 10/11 **64비트 (x64)** (Windows 11 권장)
+- .NET 10 SDK (개발 및 소스 빌드 시. 미설치 시 `install.ps1`이 사용자 로컬에 자동 설치)
+- Everything 1.4.1+ 일반 버전 (선택이 아닌 빠른 검색 권장 요소; 미설치 PC에서는 설치 프로그램이 자동 설치 지원)
+- Git CLI(선택 사항): PATH에 있을 때 Git 상태 아이콘·브랜치 표시 동작. 없어도 파일 탐색, 검색, 복사 기능은 그대로 사용 가능
 
 ## 솔루션 구조
 
 ```text
 PaneDock/
 ├── PaneDock.sln
+├── install.ps1 / install.cmd     # 소스 빌드 및 사용자 설치 (Everything 자동 확인/설치 포함)
+├── install-files.ps1             # 설치 매니페스트, 레지스트리, Everything 감지/설치 공용 함수
+├── uninstall.ps1 / uninstall.cmd # 관리 파일·바로가기·앱 등록 제거 (사용자 설정 보존)
+├── build.ps1 / build.cmd         # win-x64 Release self-contained 빌드
+├── installer/
+│   ├── Setup.cs                  # 배포용 콘솔 설치 실행 파일(PaneDock-Setup-V<버전>.exe)
+│   ├── setup.ps1                 # Setup.exe 내부 설치/수정/제거 진입 스크립트
+│   └── build-installer.ps1/.cmd  # Release 빌드 + Everything 설치 파일 내장 Setup.exe 생성
 ├── src/
-│   ├── PaneDock.App/       # WPF 화면, 패널 제어, 테마
-│   └── PaneDock.Core/      # UI 비종속 파일 시스템 모델과 서비스
+│   ├── PaneDock.App/             # WPF 화면, 패널 제어, 테마, Everything64.dll/고지 파일
+│   └── PaneDock.Core/            # UI 비종속 파일 시스템 모델과 서비스
 └── tests/
-    └── PaneDock.Tests/     # MSTest: 기존 117개 스모크 검사 + 독립 회귀 테스트
+    ├── PaneDock.Tests/           # MSTest: 스모크 검사 + 독립 회귀 테스트
+    └── Installer.Tests.ps1       # 설치 프로그램 버전·메뉴·리소스 해시·Everything 감지 검증
 ```
 
 ## 개발 실행
@@ -288,7 +305,7 @@ PNG 프레임으로 `.ico` 파일에 함께 들어갑니다. 외부 이미지 �
 ## Release 빌드와 설치 (Windows x64)
 
 설치 프로그램과 소스 빌드·설치·제거용 PowerShell 및 CMD 파일을 제공합니다.
-관리자 권한 없이 현재 사용자 계정에 배포할 수 있습니다.
+PaneDock 본체는 관리자 권한 없이 현재 사용자 계정에 배포할 수 있으며, 대상 PC에 Everything이 없어 자동 설치할 때만 Everything 서비스 등록을 위한 UAC 권한 확인이 표시될 수 있습니다.
 
 | 실행 파일 | 기능 | 결과 경로 |
 | --- | --- | --- |
@@ -297,9 +314,19 @@ PNG 프레임으로 `.ico` 파일에 함께 들어갑니다. 외부 이미지 �
 | `install.cmd` / `install.ps1` | 빌드 → 프로그램 설치 → Windows 앱 목록과 시작 메뉴에 등록 | `%LOCALAPPDATA%\Programs\PaneDock\PaneDock.exe` |
 | `uninstall.cmd` / `uninstall.ps1` | 관리 파일, 시작 메뉴 바로가기, Windows 앱 항목 제거 | 사용자 설정 및 비관리 파일 보존 |
 
+### 버전 규칙 (`MAJOR.MINOR.FIX`)
+
+PaneDock는 **`MAJOR.MINOR.FIX`** 3단계 버전 규칙을 따르며, [PaneDock.App.csproj](src/PaneDock.App/PaneDock.App.csproj)의 `<Version>`을 단일 기준(Single Source of Truth)으로 사용합니다.
+
+| 자리 | 의미 | 올리는 기준 |
+| --- | --- | --- |
+| **MAJOR** (`X.0.0`) | 주 버전 | 기존 호환성이 깨지는 대규모 구조·동작 변경 또는 세대 전환 |
+| **MINOR** (`1.X.0`) | 부 버전 | 하위 호환을 유지하는 **기능 추가**(예: 설치 시 Everything 자동 설치 지원 → `1.1.0`) |
+| **FIX** (`1.0.X`) | 수정 버전 | 버그 수정, 안정화·성능 보완, 문서/빌드 패치 등 기능 추가 없는 수정(예: 재설치 잠금·Modify 수정 → `1.1.1`) |
+
 ### 배포용 설치 파일
 
-새 버전을 배포할 때는 [PaneDock.App.csproj](src/PaneDock.App/PaneDock.App.csproj)의
+새 버전을 배포할 때는 위 버전 규칙에 맞춰 [PaneDock.App.csproj](src/PaneDock.App/PaneDock.App.csproj)의
 `<Version>` 값을 변경하세요. 빌드된 앱의 버전이 설치 파일 이름과 속성에 반영되며,
 앱 제목과 Windows 설치된 앱 목록에도 같은 버전이 표시됩니다.
 
@@ -310,17 +337,19 @@ PNG 프레임으로 `.ico` 파일에 함께 들어갑니다. 외부 이미지 �
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Installer.Tests.ps1
 ```
 
-버전이 `1.0.0`이면 `build\Installer\PaneDock-Setup-V1.0.0.exe`가 생성됩니다.
-받는 PC에서는 이 파일 하나로 .NET SDK 설치나 NuGet 다운로드 없이 설치할 수 있습니다.
+버전이 `1.1.2`이면 `build\Installer\PaneDock-Setup-V1.1.2.exe`가 생성됩니다. (`build-installer`는 최초 실행 시 `build\Cache`에 공식 Everything 설치 파일을 내려받아 SHA-256 검증 후 내장합니다.)
+받는 PC에서는 이 파일 하나로 .NET SDK 설치나 외부 다운로드 없이 PaneDock와 Everything을 함께 설치할 수 있습니다.
 
 - **Install**은 현재 사용자 계정에 새로 설치합니다. 기본 경로는 `%LOCALAPPDATA%\Programs\PaneDock`입니다.
+  대상 PC에 Everything(일반 버전)이 없으면 내장된 공식 설치 파일로 Everything 서비스·자동 실행을 함께 설치하고 백그라운드로 시작합니다.
+  UAC 권한을 취소하거나 설치가 실패해도 경고 안내 후 PaneDock 설치는 계속 진행됩니다.
 - **Modify**는 기존 설치를 업데이트하거나 복구합니다. 이전 스크립트로 설치한 경우에도
-  앱을 종료하고 **Modify**를 실행하면 Windows 앱 목록에 등록됩니다.
-- **Uninstall**은 설치 파일과 바로가기를 제거하고 사용자 설정 및 비관리 파일을 보존합니다.
+  **Modify**를 실행하면 실행 중인 PaneDock을 정상 종료한 뒤 업데이트하고 Windows 앱 목록에 등록하며, Everything이 없으면 함께 설치합니다(설치 전 실행 중이었다면 완료 후 자동 재실행). 아직 설치되지 않은 상태라면 기본 경로에 새로 설치를 진행합니다.
+- **Uninstall**은 PaneDock 관리 파일과 바로가기를 제거하고 사용자 설정, 비관리 파일 및 별도 설치된 Everything은 보존합니다.
   Windows에 등록된 이후에는 **설정 → 앱 → 설치된 앱** 또는 **제어판 → 프로그램 및 기능**에서도 제거할 수 있습니다.
 
-콘솔에서 실행할 때는 `PaneDock-Setup-V1.0.0.exe install`, `PaneDock-Setup-V1.0.0.exe modify`,
-`PaneDock-Setup-V1.0.0.exe uninstall`로 메뉴를 바로 선택할 수 있습니다. 명령 뒤에
+콘솔에서 실행할 때는 `PaneDock-Setup-V1.1.2.exe install`, `PaneDock-Setup-V1.1.2.exe modify`,
+`PaneDock-Setup-V1.1.2.exe uninstall`로 메뉴를 바로 선택할 수 있습니다. 명령 뒤에
 `--what-if`를 붙이면 변경 내용을 미리 볼 수 있습니다.
 
 ### 소스에서 빌드, 설치 또는 제거
@@ -331,6 +360,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Installer.Tests.ps1
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -InstallDirectory 'D:\Apps\PaneDock'
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -SkipEverything
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -WhatIf
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -WhatIf
 powershell -ExecutionPolicy Bypass -File .\uninstall.ps1 -WhatIf
@@ -355,7 +385,9 @@ powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
   또는 소스 저장소의 `uninstall.cmd`로 제거할 수 있습니다.
   제거 시 관리 파일만 삭제하고 비관리 파일과 AppData 사용자 설정은 보존합니다.
 - SDK 및 NuGet/런타임 패키지가 로컬에 없으면 다운로드에 인터넷이 필요할 수 있습니다.
-- 작업 전에 실행 중인 PaneDock을 종료하세요. `-WhatIf`에서는 빌드/설치하지 않습니다.
+- `install.ps1` 단독 실행 시 Everything이 없으면 `voidtools.com`에서 SHA-256 검증된 공식 설치 파일을 내려받아 설치합니다.
+  Everything 설치를 건너뛰려면 `-SkipEverything` 옵션을 사용하세요.
+- 설치·재설치·제거 시 실행 중인 PaneDock이 있으면 먼저 정상 종료를 요청해 작업공간을 저장한 뒤 종료하고, 응답이 없으면 강제 종료해 파일 교체를 진행합니다. 설치/재설치 시작 전 PaneDock이 실행 중이었다면 완료 후 자동으로 다시 실행합니다. `-WhatIf`에서는 프로세스 종료·재실행이나 빌드·설치를 수행하지 않습니다.
 - 작업 기록은 `%TEMP%\PaneDock-install-<id>.log`에 저장됩니다.
   Publish 실패 시 기존 설치 대상은 변경하지 않습니다.
 
@@ -365,8 +397,9 @@ PaneDock 자체 소스는 [MIT License](LICENSE)로 공개합니다. 외부 구�
 각자의 라이선스를 따르며 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)에
 명시합니다. 배포본에는 Everything SDK의 `Everything64.dll`과 SDK의
 저작권 및 MIT 고지가 담긴 [Everything.LICENSE.txt](src/PaneDock.App/Native/Everything.LICENSE.txt)를
-함께 포함합니다. Everything 본체·서비스·인덱스는 포함하지 않습니다.
-Everything이 없어도 파일 탐색과 기본 검색은 동작합니다.
+함께 포함합니다. 또한 `PaneDock-Setup-V<버전>.exe`에는 미수정 공식 Everything 1.4.1.1032 (x64)
+설치 프로그램(`Everything-1.4.1.1032.x64-Setup.exe`)을 내장하며(MIT 라이선스), Everything 인덱스 데이터베이스는 포함하지 않습니다.
+Everything이 없어도 파일 탐색과 직접 검색은 동작합니다.
 Self-contained 배포 시 실제 .NET 런타임 팩의 라이선스/고지와 WPF 고지를
 포함합니다. Windows 런타임의 일부 바이너리에는 Microsoft의 별도 조건이
 적용되므로 배포자는 해당 조건을 준수해야 합니다.

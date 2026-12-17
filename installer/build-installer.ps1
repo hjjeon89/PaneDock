@@ -2,7 +2,9 @@
 $ErrorActionPreference = 'Stop'
 
 $repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $repo 'install-files.ps1')
 $output = Join-Path $repo 'build\Installer'
+$cache = Join-Path $repo 'build\Cache'
 $stage = Join-Path $output ('.setup-' + [guid]::NewGuid().ToString('N'))
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not [IO.File]::Exists($compiler)) { throw "Windows C# compiler is missing: $compiler" }
@@ -33,7 +35,14 @@ using System.Reflection;
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'setup.ps1') -Destination $stage
 
-    $resources = @('payload.zip', 'setup.ps1') + $scripts | ForEach-Object { "/resource:$_" }
+    $cachedEverything = Join-Path $cache $script:EverythingInstallerName
+    if (-not (Test-EverythingInstallerHash $cachedEverything)) {
+        Write-Host "Downloading verified $($script:EverythingInstallerName) for setup bundle..."
+        Save-EverythingInstaller $cachedEverything
+    }
+    Copy-Item -LiteralPath $cachedEverything -Destination (Join-Path $stage $script:EverythingInstallerName)
+
+    $resources = @('payload.zip', 'setup.ps1', $script:EverythingInstallerName) + $scripts | ForEach-Object { "/resource:$_" }
     $icon = Join-Path $repo 'src\PaneDock.App\Assets\PaneDock.ico'
     Push-Location -LiteralPath $stage
     try {

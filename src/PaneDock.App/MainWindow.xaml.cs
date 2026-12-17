@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private string _folderSelectionKey = "";
     private CancellationTokenSource? _folderAnalysisCancellation;
     private int _folderAnalysisGeneration;
+    private FeatureGuideWindow? _featureGuideWindow;
 
     // Dispatch explorer shortcuts at the window level, before focusable
     // controls (DataGrid, TabControl, breadcrumb buttons) can consume them.
@@ -258,6 +259,39 @@ public partial class MainWindow : Window
             foreach (var pane in _panes)
                 pane.Dispose();
         };
+    }
+
+    private void FeatureGuide_Click(object sender, RoutedEventArgs e)
+    {
+        FolderBreakdownPopup.IsOpen = false;
+        ShortcutHelpPopup.IsOpen = false;
+        if (!SearchPanel.IsDeletionRunning)
+            SearchPopup.IsOpen = false;
+
+        if (_featureGuideWindow is not null)
+        {
+            if (_featureGuideWindow.WindowState == WindowState.Minimized)
+                _featureGuideWindow.WindowState = WindowState.Normal;
+            _featureGuideWindow.Activate();
+            return;
+        }
+
+        var window = new FeatureGuideWindow
+        {
+            Owner = this
+        };
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_featureGuideWindow, window))
+                _featureGuideWindow = null;
+        };
+        window.ShortcutHelpRequested += () =>
+        {
+            if (!_closing && !ShortcutHelpPopup.IsOpen)
+                ToggleShortcutHelp();
+        };
+        _featureGuideWindow = window;
+        window.Show();
     }
 
     private void ShortcutHelp_Click(object sender, RoutedEventArgs e) =>

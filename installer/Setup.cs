@@ -65,7 +65,8 @@ internal static class Setup
             Assembly assembly = Assembly.GetExecutingAssembly();
             foreach (string name in assembly.GetManifestResourceNames())
             {
-                if (name == "payload.zip" && (action == "uninstall" || whatIf))
+                if ((name == "payload.zip" || name.EndsWith("-Setup.exe", StringComparison.OrdinalIgnoreCase))
+                    && (action == "uninstall" || whatIf))
                     continue;
                 using (Stream resource = assembly.GetManifestResourceStream(name))
                 using (FileStream output = File.Create(Path.Combine(folder, name)))

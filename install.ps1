@@ -23,7 +23,11 @@ param(
     [switch] $BuildOnly,
     [Parameter(Mandatory, ParameterSetName = 'Package')]
     [ValidateNotNullOrEmpty()]
-    [string] $Package
+    [string] $Package,
+    [Parameter()]
+    [string] $EverythingInstaller,
+    [Parameter()]
+    [switch] $SkipEverything
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,8 +59,8 @@ try {
     }
     $InstallDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDirectory)
     $InstallDirectory = [IO.Path]::GetFullPath($InstallDirectory).TrimEnd('\')
+    . (Join-Path $PSScriptRoot 'install-files.ps1')
     if (-not $BuildOnly) {
-        . (Join-Path $PSScriptRoot 'install-files.ps1')
         $maintenance = Enter-PaneDockMaintenance
         Assert-PaneDockInstallTarget $InstallDirectory
         $registeredRoot = Get-PaneDockRegisteredRoot
@@ -85,18 +89,33 @@ try {
         'Install a missing .NET 10 SDK if needed and publish PaneDock build files'
     }
     elseif ($Package) {
-        'Install or update PaneDock from the setup package and register it with Windows'
+        if ($SkipEverything) {
+            'Install or update PaneDock from the setup package and register it with Windows'
+        }
+        else {
+            'Install or update PaneDock from the setup package, install Everything if missing, and register it with Windows'
+        }
     }
     else {
-        'Publish and install PaneDock, create Start menu shortcuts, and register it with Windows'
+        if ($SkipEverything) {
+            'Publish and install PaneDock, create Start menu shortcuts, and register it with Windows'
+        }
+        else {
+            'Publish and install PaneDock, install Everything if missing, create Start menu shortcuts, and register it with Windows'
+        }
     }
     if (-not $PSCmdlet.ShouldProcess($InstallDirectory, $action)) {
         return
     }
 
-    if ((-not $BuildOnly -or (Test-Path -LiteralPath $InstallDirectory)) -and
-        (Get-Process -Name 'PaneDock' -ErrorAction SilentlyContinue)) {
-        throw 'Close PaneDock before building, installing, or updating it.'
+    $wasRunningPaneDock = $false
+    if (-not $BuildOnly) {
+        $stage = 'Close running PaneDock'
+        $wasRunningPaneDock = ((Stop-PaneDockProcesses) -gt 0)
+    }
+    elseif (Test-Path -LiteralPath $InstallDirectory) {
+        $stage = 'Close running PaneDock'
+        [void] (Stop-PaneDockProcesses -TargetDirectory $InstallDirectory)
     }
 
     if ($Package) {
@@ -195,21 +214,9 @@ try {
         }
         Write-PaneDockManifest $staging
         Assert-PaneDockInstallTarget $InstallDirectory
-        if (Test-Path -LiteralPath $InstallDirectory) {
-            $backupDirectory = Join-Path $parent ('.PaneDock-backup-' + [guid]::NewGuid().ToString('N'))
-            Move-Item -LiteralPath $InstallDirectory -Destination $backupDirectory
-        }
-        try {
-            Move-Item -LiteralPath $staging -Destination $InstallDirectory
-            $staging = $null
-        }
-        catch {
-            if ($backupDirectory -and -not (Test-Path -LiteralPath $InstallDirectory)) {
-                Move-Item -LiteralPath $backupDirectory -Destination $InstallDirectory
-                $backupDirectory = $null
-            }
-            throw
-        }
+        $candidateBackup = Join-Path $parent ('.PaneDock-backup-' + [guid]::NewGuid().ToString('N'))
+        $backupDirectory = Move-PaneDockStagingToTarget -StagingDirectory $staging -InstallDirectory $InstallDirectory -BackupDirectory $candidateBackup
+        $staging = $null
         $stage = 'Create Start menu shortcut'
         New-Item -ItemType Directory -Path $programs -Force | Out-Null
         $shortcut = $shell.CreateShortcut($shortcutPath)
@@ -230,9 +237,25 @@ try {
             Remove-Item -LiteralPath $backupDirectory -Recurse -Force
             $backupDirectory = $null
         }
+        if (-not $SkipEverything) {
+            $stage = 'Ensure Everything search index'
+            try {
+                Install-EverythingDependency -InstallerPath $EverythingInstaller -WorkDirectory $workDirectory
+            }
+            catch {
+                Write-Warning "Everything installation did not complete: $($_.Exception.Message)"
+                Write-Warning 'PaneDock was installed, and direct file search remains available. To enable instant indexed search, install Everything 1.4.1+ (standard x64) from https://www.voidtools.com/downloads/.'
+            }
+        }
 
         Write-Host "PaneDock installed: $InstallDirectory"
-        Write-Host 'Launch PaneDock from the Start menu.'
+        if ($wasRunningPaneDock) {
+            $stage = 'Relaunch PaneDock'
+            [void] (Start-PaneDockExecutable -InstallDirectory $InstallDirectory)
+        }
+        else {
+            Write-Host 'Launch PaneDock from the Start menu.'
+        }
     }
 }
 catch {

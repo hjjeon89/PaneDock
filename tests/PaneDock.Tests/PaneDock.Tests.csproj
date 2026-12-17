@@ -30,6 +30,8 @@
              Link="WindowWorkArea.cs" />
     <Compile Include="..\..\src\PaneDock.App\Controls\ShortcutHelpCatalog.cs"
              Link="ShortcutHelpCatalog.cs" />
+    <Compile Include="..\..\src\PaneDock.App\Controls\FeatureGuideCatalog.cs"
+             Link="FeatureGuideCatalog.cs" />
     <Using Include="System.IO" />
   </ItemGroup>
 </Project>
