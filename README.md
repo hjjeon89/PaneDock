@@ -13,7 +13,7 @@ Windows 11 스타일의 한 화면에서 1~4개 파일 탐색 패널을 자유�
 
 ### 1. 설치 파일로 바로 설치하기 (권장)
 
-1. [GitHub Releases](https://github.com/hjjeon89/PaneDock/releases)에서 최신 `PaneDock-Setup-V1.2.0.exe`를 내려받아 실행합니다.
+1. [GitHub Releases](https://github.com/hjjeon89/PaneDock/releases)에서 최신 `PaneDock-Setup-V1.3.0.exe`를 내려받아 실행합니다.
 2. 메뉴에서 원하는 작업을 선택합니다(콘솔에서 `install` / `modify` / `uninstall` 인자 직접 전달 가능).
    - **1. Install**: `%LOCALAPPDATA%\Programs\PaneDock`에 설치하고 시작 메뉴 바로가기·Windows 앱 목록에 등록합니다.
      대상 PC에 일반 버전 **Everything**이 없으면 내장된 공식 설치 파일로 함께 설치하고 백그라운드로 실행합니다.
@@ -57,6 +57,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | P1 | 완료 | **REL-01 배포 실기** | self-contained Release 게시, 시작 메뉴 실행, 관리 파일 기반 업데이트·제거 및 사용자 데이터 보존 확인 |
 | P1 | 완료 | **REL-02 공개 라이선스·외부 고지** | MIT LICENSE, 공식 SDK DLL/설치 파일 SHA-256 확인 및 원저작권, 실제 배포 런타임 라이선스/제3자 고지 포함 |
 | P1 | 완료 | **REL-03 설치·안내 개선 (V1.1~V1.2)** | Everything 미설치 PC 자동 설치, 실행 중 자동 종료·재실행, 잠긴 루트 제자리 교체, 주요 기능 안내 창, GitHub 새 버전·최근 변경 내용 확인 |
+| P1 | 진행 중 | **UX-01 편의 기능 확장 (V1.3)** | 1번 즐겨찾기(고정 폴더) 및 `Ctrl+B` / `Ctrl+Shift+B` / `Ctrl+1–9` 빠른 이동 구현·검증 완료 (후속 편의 기능 순차 진행) |
 
 설계 문서, 진행 이력과 화면 자료는 로컬 Obsidian 보관소의
 `D:\_work\_brain\prj.PaneDock`에서 관리합니다.
@@ -82,6 +83,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 - 1 / 2(좌우·상하) / 3(2종) / 4(2×2) 패널 배치와 마우스·키보드 분할 크기 조절. **각 레이아웃의 가로/세로 비율을 별도로 저장하고 재실행 시 복원**
 - 패널별 독립 탭, 경로, 뒤로/앞으로 및 필터·숨김 항목 상태
 - **PC** 버튼으로 내 PC 목록 복귀, Breadcrumb/주소 입력/상위 폴더 이동
+- **즐겨찾기(고정 폴더) & 빠른 이동**: 상단 **☆/★** 버튼 또는 **Ctrl+B**로 현재 활성 패널의 폴더를 즐겨찾기에 고정/해제하고, **★ 즐겨찾기 (`Ctrl+Shift+B`)** 팝업에서 클릭 열기·새 탭 열기·순서 변경(`▲`/`▼`)·삭제를 지원합니다. 목록은 `%APPDATA%\PaneDock\workspace.json`에 저장되며 상위 9개는 **Ctrl+1–9**로 즉시 이동합니다
 - **Breadcrumb 경로 탐색**: 주소의 드라이브/상위 폴더를 클릭해 이동, 펜(✎) 버튼이나 Ctrl+L로 전체 경로 직접 입력. Enter 이동 / Esc 취소. 경로 입력란에 정확히 `cmd` 또는 `cmd.exe`를 입력하면 **현재 패널 폴더를 작업 디렉터리로 하여 명령 프롬프트 실행** (내 PC에서는 사용자 홈 폴더)
 - **주요 기능 안내 창 · 업데이트 확인 · 단축키 도움말**: 창 오른쪽 상단의 **ⓘ 기능** 버튼으로 다중 패널·탭·검색·일괄 변경·폴더 분석·Git 등 전체 기능 안내 창을 띄워 확인할 수 있으며(Esc 닫기), 그 옆의 **아이콘 버튼**으로 실행 시 확인된 GitHub 최신 릴리스 여부(새 버전 시 강조 점 표시)와 최신 변경 내용을 확인하고 릴리스/다운로드 링크를 열 수 있음. **?** 버튼 또는 **F1**로 단축키 목록을 창 안의 팝업으로 표시. 탐색·검색, 파일·폴더, 탭 관리, 도움말 항목별로 분류하여 스크롤할 수 있음. F1·Esc·닫기(×) 버튼으로 닫거나 팝업 바깥을 클릭해 닫을 수 있음. 현재 구현된 탐색기 단축키 목록과 도움말 항목의 일치 여부를 자동 테스트로 확인
 - **탐색기 단축키**: **Backspace / Alt+←** 이전 방문 폴더, **Alt+→** 앞으로, **Alt+↑** 상위 폴더, **F5 / Ctrl+R** 새로 고침, **Ctrl+L / Alt+D / F4** 주소 편집, **Ctrl+F** 폴더 필터, **Ctrl+E / F3** 전체 검색, **Ctrl+T / Ctrl+W / Ctrl+Tab / Ctrl+Shift+Tab** 탭 조작, **F6** 파일 목록/폴더 트리 포커스 변경. 파일 목록에서는 Enter 열기, Ctrl+A 모두 선택, F2 이름 변경, Ctrl+C/X/V 복사·잘라내기·붙여넣기, Delete/Ctrl+D 휴지통 삭제, Shift+Delete 확인 후 영구 삭제, Alt+Enter 속성, Shift+F10 컨텍스트 메뉴를 지원. Ctrl+Shift+N 새 폴더, Ctrl+Alt+N 새 파일 및 Ctrl+V 붙여넣기는 패널 전체에서 사용 가능. 주소/필터 입력 중 Backspace·Delete·Ctrl+C/X/V 등은 기본 텍스트 편집 동작을 유지하지만, **Ctrl+T/W 및 Ctrl+Tab 계열의 탭 단축키는 계속 사용 가능**
@@ -191,6 +193,8 @@ PaneDock와 함께 배포합니다. MIT 라이선스 및 관련 저작권 고지
 외부 프로그램이 동일 시점에 파일을 수정하는 환경에서는 별도 백업이 권장됩니다.
 
 ### 검증 현황
+
+- 2026-12-18 **V1.3.0 (1번) 즐겨찾기(고정 폴더) 및 빠른 이동 추가**: `PinnedFolderService`와 `WorkspaceSession.PinnedFolders` 저장·정규화를 추가하고, 상단 **☆/★** 버튼(`Ctrl+B`), **★ 즐겨찾기** 팝업(`Ctrl+Shift+B`, 새 탭 열기·순서 이동·제거), 상위 9개 **Ctrl+1–9** 빠른 이동 단축키, 도움말/기능 안내/변경 이력을 업데이트. Release 빌드 및 **MSTest 89/89 통과**.
 
 - 2026-12-17 **V1.2.0 새 버전 확인 및 변경 내용 창 추가**: `UpdateCheckService`로 실행 시 12시간마다 백그라운드(5초 타임아웃, 오프라인 안전)에서 GitHub Releases 최신 버전을 확인하고, `workspace.json`에 마지막 확인 시각·알려진 최신 버전을 저장. 상단 아이콘 전용 버튼(새 버전 시 강조 점 표시)으로 `UpdateNotesWindow`를 열어 최근 5개 변경 내용·릴리스 페이지 열기를 제공하며, `README.md` 최상단에 설치 방법을 배치. `PaneDock-Setup-V1.2.0.exe` 빌드, `Installer.Tests.ps1` 및 **MSTest 86/86 통과**.
 
@@ -358,7 +362,7 @@ PaneDock는 **`MAJOR.MINOR.FIX`** 3단계 버전 규칙을 따르며, [PaneDock.
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Installer.Tests.ps1
 ```
 
-버전이 `1.2.0`이면 `build\Installer\PaneDock-Setup-V1.2.0.exe`가 생성됩니다. (`build-installer`는 최초 실행 시 `build\Cache`에 공식 Everything 설치 파일을 내려받아 SHA-256 검증 후 내장합니다.)
+버전이 `1.3.0`이면 `build\Installer\PaneDock-Setup-V1.3.0.exe`가 생성됩니다. (`build-installer`는 최초 실행 시 `build\Cache`에 공식 Everything 설치 파일을 내려받아 SHA-256 검증 후 내장합니다.)
 받는 PC에서는 이 파일 하나로 .NET SDK 설치나 외부 다운로드 없이 PaneDock와 Everything을 함께 설치할 수 있습니다.
 
 - **Install**은 현재 사용자 계정에 새로 설치합니다. 기본 경로는 `%LOCALAPPDATA%\Programs\PaneDock`입니다.
@@ -369,8 +373,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Installer.Tests.ps1
 - **Uninstall**은 PaneDock 관리 파일과 바로가기를 제거하고 사용자 설정, 비관리 파일 및 별도 설치된 Everything은 보존합니다.
   Windows에 등록된 이후에는 **설정 → 앱 → 설치된 앱** 또는 **제어판 → 프로그램 및 기능**에서도 제거할 수 있습니다.
 
-콘솔에서 실행할 때는 `PaneDock-Setup-V1.2.0.exe install`, `PaneDock-Setup-V1.2.0.exe modify`,
-`PaneDock-Setup-V1.2.0.exe uninstall`로 메뉴를 바로 선택할 수 있습니다. 명령 뒤에
+콘솔에서 실행할 때는 `PaneDock-Setup-V1.3.0.exe install`, `PaneDock-Setup-V1.3.0.exe modify`,
+`PaneDock-Setup-V1.3.0.exe uninstall`로 메뉴를 바로 선택할 수 있습니다. 명령 뒤에
 `--what-if`를 붙이면 변경 내용을 미리 볼 수 있습니다.
 
 ### 소스에서 빌드, 설치 또는 제거

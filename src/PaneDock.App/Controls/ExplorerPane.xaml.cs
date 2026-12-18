@@ -32,6 +32,9 @@ public partial class ExplorerPane : UserControl
     public event EventHandler? GlobalSearchRequested;
     public event EventHandler? SessionChanged;
     public event EventHandler? FolderSelectionChanged;
+    public event EventHandler? ToggleBookmarkRequested;
+    public event EventHandler? OpenBookmarksRequested;
+    public event Action<int>? OpenBookmarkSlotRequested;
     public event Action<ExplorerPane, int>? MoveTabRequested;
     public string CurrentPath => SelectedTab?.Path ?? ExplorerLocations.ThisPc;
 
@@ -59,6 +62,8 @@ public partial class ExplorerPane : UserControl
         if (SelectedTab is { } tab)
             _ = NavigateAsync(tab, path, addHistory: true);
     }
+
+    public void OpenInNewTab(string path) => AddTab(path);
 
     public int Number { get; }
 
@@ -917,6 +922,18 @@ public partial class ExplorerPane : UserControl
                 break;
             case ExplorerShortcutAction.ContextMenu:
                 ShowFileContextMenu();
+                break;
+            case ExplorerShortcutAction.ToggleBookmark:
+                ToggleBookmarkRequested?.Invoke(this, EventArgs.Empty);
+                break;
+            case ExplorerShortcutAction.OpenBookmarks:
+                OpenBookmarksRequested?.Invoke(this, EventArgs.Empty);
+                break;
+            case ExplorerShortcutAction.OpenBookmarkSlot:
+                var slot = key is >= Key.NumPad1 and <= Key.NumPad9
+                    ? key - Key.NumPad1 + 1
+                    : key - Key.D1 + 1;
+                OpenBookmarkSlotRequested?.Invoke(slot);
                 break;
         }
         return true;

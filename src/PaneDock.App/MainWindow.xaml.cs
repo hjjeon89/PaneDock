@@ -42,6 +42,7 @@ public partial class MainWindow : Window
     private UpdateCheckResult? _lastUpdateCheckResult;
     private DateTime? _lastUpdateCheckUtc;
     private string? _latestKnownVersion;
+    private IReadOnlyList<string> _pinnedFolders = [];
     private readonly Version _appVersion;
 
     // Dispatch explorer shortcuts at the window level, before focusable
@@ -58,6 +59,12 @@ public partial class MainWindow : Window
         if (e.Key == Key.Escape && ShortcutHelpPopup.IsOpen)
         {
             ShortcutHelpPopup.IsOpen = false;
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape && BookmarksPopup.IsOpen)
+        {
+            BookmarksPopup.IsOpen = false;
             e.Handled = true;
             return;
         }
@@ -97,6 +104,7 @@ public partial class MainWindow : Window
         RestoreWindowPlacement(session?.WindowPlacement);
         _lastUpdateCheckUtc = session?.LastUpdateCheckUtc;
         _latestKnownVersion = session?.LatestKnownVersion;
+        _pinnedFolders = session?.PinnedFolders ?? [];
         if (UpdateCheckService.TryParseVersion(_latestKnownVersion, out var knownVersion))
             ApplyUpdateIndicator(knownVersion);
         if (session is not null)
@@ -204,7 +212,15 @@ public partial class MainWindow : Window
                     GlobalSearchBox.SelectAll();
                 }
             };
-            pane.SessionChanged += (_, _) => ScheduleSessionSave();
+            pane.SessionChanged += (_, _) =>
+            {
+                if (ReferenceEquals(_activePane, pane))
+                    UpdatePinButtonState();
+                ScheduleSessionSave();
+            };
+            pane.ToggleBookmarkRequested += (_, _) => ToggleCurrentBookmark(pane);
+            pane.OpenBookmarksRequested += (_, _) => ToggleBookmarksPopup(fromClick: false);
+            pane.OpenBookmarkSlotRequested += slot => OpenBookmarkSlot(pane, slot);
             pane.FolderSelectionChanged += (_, _) =>
             {
                 if (ReferenceEquals(_activePane, pane))
@@ -239,6 +255,7 @@ public partial class MainWindow : Window
         ApplyLayout(session?.Layout ?? _layout);
         var activePaneNumber = session?.ActivePaneNumber ?? 1;
         SetActivePane(_panes[Math.Clamp(activePaneNumber - 1, 0, _panes.Length - 1)]);
+        RefreshBookmarksUi();
         _initializing = false;
         LocationChanged += (_, _) => ScheduleSessionSave();
         SizeChanged += (_, _) =>
@@ -283,6 +300,7 @@ public partial class MainWindow : Window
     {
         FolderBreakdownPopup.IsOpen = false;
         ShortcutHelpPopup.IsOpen = false;
+        BookmarksPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
 
@@ -316,6 +334,7 @@ public partial class MainWindow : Window
     {
         FolderBreakdownPopup.IsOpen = false;
         ShortcutHelpPopup.IsOpen = false;
+        BookmarksPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
 
@@ -402,10 +421,178 @@ public partial class MainWindow : Window
             return;
         }
         FolderBreakdownPopup.IsOpen = false;
+        BookmarksPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
         ShortcutHelpScroll.ScrollToTop();
         ShortcutHelpPopup.IsOpen = true;
+    }
+
+    private sealed record PinnedFolderViewItem(
+        int Index,
+        string DisplayName,
+        string FullPath,
+        string SlotText,
+        Visibility SlotVisibility,
+        bool CanMoveUp,
+        bool CanMoveDown);
+
+    private void PinFolder_Click(object sender, RoutedEventArgs e) =>
+        ToggleCurrentBookmark(_activePane ?? _panes[0]);
+
+    private void BookmarkAddCurrent_Click(object sender, RoutedEventArgs e) =>
+        ToggleCurrentBookmark(_activePane ?? _panes[0]);
+
+    private void Bookmarks_Click(object sender, RoutedEventArgs e) =>
+        ToggleBookmarksPopup(fromClick: true);
+
+    private void BookmarksClose_Click(object sender, RoutedEventArgs e) =>
+        BookmarksPopup.IsOpen = false;
+
+    private void BookmarksPopup_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            BookmarksPopup.IsOpen = false;
+            e.Handled = true;
+        }
+    }
+
+    private void ToggleBookmarksPopup(bool fromClick)
+    {
+        if (BookmarksPopup.IsOpen)
+        {
+            BookmarksPopup.IsOpen = false;
+            return;
+        }
+
+        FolderBreakdownPopup.IsOpen = false;
+        ShortcutHelpPopup.IsOpen = false;
+        if (!SearchPanel.IsDeletionRunning)
+            SearchPopup.IsOpen = false;
+        RefreshBookmarksUi();
+
+        if (fromClick)
+        {
+            // A StaysOpen=False popup opened synchronously during Click can close
+            // immediately from the same mouse gesture.
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                if (!_closing)
+                    BookmarksPopup.IsOpen = true;
+            }, DispatcherPriority.Background);
+        }
+        else
+        {
+            BookmarksPopup.IsOpen = true;
+        }
+    }
+
+    private void ToggleCurrentBookmark(ExplorerPane pane)
+    {
+        var path = pane.CurrentPath;
+        if (!PinnedFolderService.CanPin(path))
+            return;
+
+        _pinnedFolders = PinnedFolderService.Toggle(_pinnedFolders, path, out _);
+        RefreshBookmarksUi();
+        ScheduleSessionSave();
+    }
+
+    private void OpenBookmarkSlot(ExplorerPane pane, int slotNumber)
+    {
+        var path = PinnedFolderService.TryGetSlotPath(_pinnedFolders, slotNumber);
+        if (path is null)
+            return;
+
+        BookmarksPopup.IsOpen = false;
+        pane.NavigateTo(path);
+    }
+
+    private void BookmarkOpen_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string path })
+            return;
+        BookmarksPopup.IsOpen = false;
+        (_activePane ?? _panes[0]).NavigateTo(path);
+    }
+
+    private void BookmarkOpenNewTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string path })
+            return;
+        BookmarksPopup.IsOpen = false;
+        (_activePane ?? _panes[0]).OpenInNewTab(path);
+    }
+
+    private void BookmarkMoveUp_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: int index })
+            return;
+        _pinnedFolders = PinnedFolderService.Move(_pinnedFolders, index, index - 1);
+        RefreshBookmarksUi();
+        ScheduleSessionSave();
+    }
+
+    private void BookmarkMoveDown_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: int index })
+            return;
+        _pinnedFolders = PinnedFolderService.Move(_pinnedFolders, index, index + 1);
+        RefreshBookmarksUi();
+        ScheduleSessionSave();
+    }
+
+    private void BookmarkRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string path })
+            return;
+        _pinnedFolders = PinnedFolderService.Remove(_pinnedFolders, path);
+        RefreshBookmarksUi();
+        ScheduleSessionSave();
+    }
+
+    private void RefreshBookmarksUi()
+    {
+        BookmarksList.ItemsSource = _pinnedFolders
+            .Select((path, index) => new PinnedFolderViewItem(
+                Index: index,
+                DisplayName: PinnedFolderService.GetDisplayName(path),
+                FullPath: path,
+                SlotText: index < PinnedFolderService.QuickSlotCount ? (index + 1).ToString() : "",
+                SlotVisibility: index < PinnedFolderService.QuickSlotCount
+                    ? Visibility.Visible : Visibility.Collapsed,
+                CanMoveUp: index > 0,
+                CanMoveDown: index < _pinnedFolders.Count - 1))
+            .ToArray();
+        BookmarksEmptyText.Visibility = _pinnedFolders.Count == 0
+            ? Visibility.Visible : Visibility.Collapsed;
+        BookmarksButton.Content = _pinnedFolders.Count > 0
+            ? $"★ 즐겨찾기 ({_pinnedFolders.Count}) ▾"
+            : "★ 즐겨찾기 ▾";
+        UpdatePinButtonState();
+    }
+
+    private void UpdatePinButtonState()
+    {
+        if (_panes is null || _panes.Length == 0)
+            return;
+
+        var currentPath = (_activePane ?? _panes[0]).CurrentPath;
+        var canPin = PinnedFolderService.CanPin(currentPath);
+        var isPinned = canPin && PinnedFolderService.IsPinned(_pinnedFolders, currentPath);
+
+        PinFolderButton.IsEnabled = canPin;
+        PinFolderButton.Content = isPinned ? "★" : "☆";
+        PinFolderButton.Foreground = (Brush)FindResource(isPinned ? "AccentBrush" : "TextPrimary");
+        PinFolderButton.ToolTip = !canPin
+            ? "내 PC에서는 즐겨찾기에 고정할 수 없습니다."
+            : isPinned
+                ? "현재 폴더 즐겨찾기 해제 (Ctrl+B)"
+                : "현재 폴더 즐겨찾기 추가 (Ctrl+B)";
+
+        BookmarkAddCurrentButton.IsEnabled = canPin;
+        BookmarkAddCurrentButton.Content = isPinned ? "★ 고정됨 (해제)" : "+ 현재 폴더";
     }
 
     private void SetActivePane(ExplorerPane selected)
@@ -414,6 +601,7 @@ public partial class MainWindow : Window
         foreach (var pane in _panes)
             pane.SetActive(ReferenceEquals(pane, selected));
         Activity.Text = $"활성 패널: {selected.Number} · {PaneLayoutInfo.GetPaneCount(_layout)}개 패널";
+        UpdatePinButtonState();
         UpdateFolderSummarySelection();
         ScheduleSessionSave();
     }
@@ -521,6 +709,7 @@ public partial class MainWindow : Window
     private void FolderSummary_Click(object sender, RoutedEventArgs e)
     {
         if (SearchPanel.IsDeletionRunning) return;
+        BookmarksPopup.IsOpen = false;
         SearchPopup.IsOpen = false;
         if (FolderBreakdownPopup.IsOpen)
         {
@@ -623,6 +812,7 @@ public partial class MainWindow : Window
         if (SearchPanel.IsDeletionRunning || _closing) return;
         var pane = _activePane ?? _panes[0];
         SearchPanel.PrepareOpen(pane.CurrentPath, GlobalSearchBox.Text);
+        BookmarksPopup.IsOpen = false;
         FolderBreakdownPopup.IsOpen = false;
         ResizeSearchPopup();
         SearchPopup.IsOpen = true;
@@ -740,6 +930,7 @@ public partial class MainWindow : Window
                 WindowPlacement = CaptureWindowPlacement(),
                 LastUpdateCheckUtc = _lastUpdateCheckUtc,
                 LatestKnownVersion = _latestKnownVersion,
+                PinnedFolders = _pinnedFolders.ToList(),
                 Panes = _panes.Select(pane => pane.CaptureSession()).ToList()
             });
         }
@@ -955,6 +1146,7 @@ public partial class MainWindow : Window
 
         if (_activePane is not null)
             SetActivePane(_activePane);
+        UpdatePinButtonState();
         // Popups have separate focus scopes; WPF's default inactive-selection
         // colors can make selected rows unreadable in Dark mode. Keep both
         // search results and folder analysis in sync with the active theme.

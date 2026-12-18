@@ -28,7 +28,10 @@ internal enum ExplorerShortcutAction
     Delete,
     DeletePermanently,
     Properties,
-    ContextMenu
+    ContextMenu,
+    ToggleBookmark,
+    OpenBookmarks,
+    OpenBookmarkSlot
 }
 
 /// <summary>
@@ -82,6 +85,12 @@ internal static class ExplorerKeyboardShortcuts
             (ModifierKeys.Control | ModifierKeys.Alt, Key.N) =>
                 ExplorerShortcutAction.NewFile,
             (ModifierKeys.Control, Key.V) => ExplorerShortcutAction.Paste,
+            (ModifierKeys.Control, Key.B) => ExplorerShortcutAction.ToggleBookmark,
+            (ModifierKeys.Control | ModifierKeys.Shift, Key.B) =>
+                ExplorerShortcutAction.OpenBookmarks,
+            (ModifierKeys.Control, >= Key.D1 and <= Key.D9) or
+                (ModifierKeys.Control, >= Key.NumPad1 and <= Key.NumPad9) =>
+                ExplorerShortcutAction.OpenBookmarkSlot,
             _ => ExplorerShortcutAction.None
         };
         if (action != ExplorerShortcutAction.None || !fileListFocused)

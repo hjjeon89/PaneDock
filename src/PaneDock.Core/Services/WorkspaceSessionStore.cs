@@ -85,7 +85,8 @@ public sealed class WorkspaceSessionStore
             IsDarkTheme = session.IsDarkTheme,
             WindowPlacement = SafeWindowPlacement(session.WindowPlacement),
             LastUpdateCheckUtc = SafeUtcTimestamp(session.LastUpdateCheckUtc),
-            LatestKnownVersion = SafeVersionString(session.LatestKnownVersion)
+            LatestKnownVersion = SafeVersionString(session.LatestKnownVersion),
+            PinnedFolders = PinnedFolderService.NormalizeList(session.PinnedFolders).ToList()
         };
 
         foreach (var (layout, ratios) in session.LayoutRatios ?? [])

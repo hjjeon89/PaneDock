@@ -127,6 +127,14 @@
                 <Button Tag="FourGrid" Content="▦  4" ToolTip="2×2 4분할" Click="Layout_Click"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="PinFolderButton" Content="☆" Width="32" Padding="0" Margin="0,0,4,0"
+                        ToolTip="현재 폴더 즐겨찾기 추가/해제 (Ctrl+B)"
+                        AutomationProperties.Name="현재 폴더 즐겨찾기"
+                        Click="PinFolder_Click"/>
+                <Button x:Name="BookmarksButton" Content="★ 즐겨찾기 ▾" Margin="0,0,8,0"
+                        ToolTip="고정된 폴더 목록 열기 (Ctrl+Shift+B)"
+                        AutomationProperties.Name="즐겨찾기 목록"
+                        Click="Bookmarks_Click"/>
                 <Button Content="일괄 변경" ToolTip="선택 파일의 이름/확장자 일괄 변경과 미리보기"
                         Click="BatchRename_Click"/>
             </StackPanel>
@@ -236,6 +244,122 @@
                PlacementTarget="{Binding ElementName=GlobalSearchBox}"
                Opened="SearchPopup_Opened" Closed="SearchPopup_Closed">
             <local:SearchPanel x:Name="SearchPanel"/>
+        </Popup>
+        <Popup x:Name="BookmarksPopup" Placement="Bottom" StaysOpen="False"
+               AllowsTransparency="True" VerticalOffset="6" HorizontalOffset="-240"
+               PlacementTarget="{Binding ElementName=BookmarksButton}">
+            <Border Width="440" Padding="14" CornerRadius="9"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    Background="{DynamicResource CardBackground}"
+                    PreviewKeyDown="BookmarksPopup_PreviewKeyDown">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="BookmarkAddCurrentButton" Content="+ 현재 폴더"
+                                    Height="28" MinHeight="0" Padding="10,0" Margin="0,0,6,0"
+                                    ToolTip="활성 패널의 현재 폴더를 즐겨찾기에 추가/해제 (Ctrl+B)"
+                                    Click="BookmarkAddCurrent_Click"/>
+                            <Button Content="×" Width="28" Height="28" MinHeight="0" Padding="0"
+                                    ToolTip="즐겨찾기 닫기 (Esc)"
+                                    AutomationProperties.Name="즐겨찾기 닫기"
+                                    Click="BookmarksClose_Click"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="★ 즐겨찾기 폴더" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimary}"/>
+                            <TextBlock Text="클릭하면 활성 패널에 열립니다 · Ctrl+1–9 빠른 이동"
+                                       FontSize="11" Margin="0,2,0,0"
+                                       Foreground="{DynamicResource TextSecondary}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <ScrollViewer Grid.Row="1" MaxHeight="340"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock x:Name="BookmarksEmptyText"
+                                       Text="고정된 폴더가 없습니다. 상단 ☆ 버튼 또는 Ctrl+B로 현재 폴더를 고정할 수 있습니다."
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       TextWrapping="Wrap" Padding="6,10"/>
+                            <ItemsControl x:Name="BookmarksList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,0,4,6" Padding="8,6" CornerRadius="6"
+                                                Background="{DynamicResource PanelBackground}"
+                                                BorderBrush="{DynamicResource BorderBrush}"
+                                                BorderThickness="1">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" Width="22" Height="22" CornerRadius="4"
+                                                        Margin="0,0,8,0" VerticalAlignment="Center"
+                                                        Background="{DynamicResource CardBackground}"
+                                                        BorderBrush="{DynamicResource BorderBrush}"
+                                                        BorderThickness="1"
+                                                        Visibility="{Binding SlotVisibility}">
+                                                    <TextBlock Text="{Binding SlotText}" FontSize="11"
+                                                               FontWeight="SemiBold"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource AccentBrush}"/>
+                                                </Border>
+                                                <Button Grid.Column="1" Tag="{Binding FullPath}"
+                                                        Background="Transparent" BorderThickness="0"
+                                                        Padding="2,1" MinHeight="0"
+                                                        HorizontalContentAlignment="Left"
+                                                        ToolTip="{Binding FullPath}"
+                                                        Click="BookmarkOpen_Click">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding DisplayName}"
+                                                                   FontSize="12" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextPrimary}"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding FullPath}"
+                                                                   FontSize="11"
+                                                                   Foreground="{DynamicResource TextSecondary}"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                </Button>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal"
+                                                            VerticalAlignment="Center" Margin="6,0,0,0">
+                                                    <Button Content="새 탭" Tag="{Binding FullPath}"
+                                                            MinHeight="0" Padding="7,3" Margin="0,0,4,0"
+                                                            FontSize="11"
+                                                            ToolTip="활성 패널의 새 탭으로 열기"
+                                                            Click="BookmarkOpenNewTab_Click"/>
+                                                    <Button Content="▲" Tag="{Binding Index}"
+                                                            Width="24" Height="24" MinHeight="0" Padding="0"
+                                                            Margin="0,0,3,0" FontSize="10"
+                                                            IsEnabled="{Binding CanMoveUp}"
+                                                            ToolTip="위로 이동"
+                                                            Click="BookmarkMoveUp_Click"/>
+                                                    <Button Content="▼" Tag="{Binding Index}"
+                                                            Width="24" Height="24" MinHeight="0" Padding="0"
+                                                            Margin="0,0,3,0" FontSize="10"
+                                                            IsEnabled="{Binding CanMoveDown}"
+                                                            ToolTip="아래로 이동"
+                                                            Click="BookmarkMoveDown_Click"/>
+                                                    <Button Content="×" Tag="{Binding FullPath}"
+                                                            Width="24" Height="24" MinHeight="0" Padding="0"
+                                                            ToolTip="즐겨찾기에서 제거"
+                                                            Click="BookmarkRemove_Click"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
         </Popup>
         <Popup x:Name="ShortcutHelpPopup" Placement="Bottom" StaysOpen="False"
                AllowsTransparency="True" VerticalOffset="6" HorizontalOffset="-495"

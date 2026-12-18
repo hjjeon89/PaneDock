@@ -48,6 +48,12 @@ internal static class ShortcutHelpCatalog
             new("Ctrl+Tab / Ctrl+PageDown", "다음 탭", ExplorerShortcutAction.NextTab),
             new("Ctrl+Shift+Tab / Ctrl+PageUp", "이전 탭", ExplorerShortcutAction.PreviousTab)
         ]),
+        new("즐겨찾기",
+        [
+            new("Ctrl+B", "현재 폴더 즐겨찾기 추가/해제", ExplorerShortcutAction.ToggleBookmark),
+            new("Ctrl+Shift+B", "즐겨찾기 목록 열기 / 닫기", ExplorerShortcutAction.OpenBookmarks),
+            new("Ctrl+1–9", "즐겨찾기 1~9번 폴더 바로 열기", ExplorerShortcutAction.OpenBookmarkSlot)
+        ]),
         new("도움말",
         [
             new("F1", "단축키 도움말 열기 / 닫기")

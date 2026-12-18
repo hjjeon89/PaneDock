@@ -13,6 +13,7 @@ public sealed class WorkspaceSession
     public WindowPlacementSession? WindowPlacement { get; set; }
     public DateTime? LastUpdateCheckUtc { get; set; }
     public string? LatestKnownVersion { get; set; }
+    public List<string> PinnedFolders { get; set; } = [];
     public List<PaneSession> Panes { get; set; } = [];
 }
 

@@ -39,6 +39,13 @@ public sealed class ExplorerKeyboardShortcutsTests
         Check(Key.N, ModifierKeys.Control | ModifierKeys.Alt,
             ExplorerShortcutAction.NewFile);
         Check(Key.V, ModifierKeys.Control, ExplorerShortcutAction.Paste);
+        Check(Key.B, ModifierKeys.Control, ExplorerShortcutAction.ToggleBookmark);
+        Check(Key.B, ModifierKeys.Control | ModifierKeys.Shift,
+            ExplorerShortcutAction.OpenBookmarks);
+        Check(Key.D1, ModifierKeys.Control, ExplorerShortcutAction.OpenBookmarkSlot);
+        Check(Key.D9, ModifierKeys.Control, ExplorerShortcutAction.OpenBookmarkSlot);
+        Check(Key.NumPad1, ModifierKeys.Control, ExplorerShortcutAction.OpenBookmarkSlot);
+        Check(Key.NumPad9, ModifierKeys.Control, ExplorerShortcutAction.OpenBookmarkSlot);
     }
 
     [TestMethod]
@@ -79,6 +86,10 @@ public sealed class ExplorerKeyboardShortcutsTests
                     fileFocused: true, editingText: true);
         }
         Check(Key.L, ModifierKeys.Control, ExplorerShortcutAction.None,
+            fileFocused: true, editingText: true);
+        Check(Key.B, ModifierKeys.Control, ExplorerShortcutAction.None,
+            fileFocused: true, editingText: true);
+        Check(Key.D1, ModifierKeys.Control, ExplorerShortcutAction.None,
             fileFocused: true, editingText: true);
         Check(Key.F5, ModifierKeys.None, ExplorerShortcutAction.None, editingText: true);
     }
