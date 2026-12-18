@@ -127,15 +127,52 @@
                 <Button Tag="FourGrid" Content="▦  4" ToolTip="2×2 4분할" Click="Layout_Click"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <StackPanel.Resources>
+                    <Style x:Key="ToolbarToggleStyle" TargetType="ToggleButton">
+                        <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                        <Setter Property="BorderThickness" Value="1"/>
+                        <Setter Property="Padding" Value="8,4"/>
+                        <Setter Property="Margin" Value="2"/>
+                        <Setter Property="MinHeight" Value="30"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Resources>
                 <Button x:Name="PinFolderButton" Content="☆" Width="32" Padding="0" Margin="0,0,4,0"
                         ToolTip="현재 폴더 즐겨찾기 추가/해제 (Ctrl+B)"
                         AutomationProperties.Name="현재 폴더 즐겨찾기"
                         Click="PinFolder_Click"/>
-                <Button x:Name="BookmarksButton" Content="★ 즐겨찾기 ▾" Margin="0,0,8,0"
+                <Button x:Name="BookmarksButton" Content="★ 즐겨찾기 ▾" Padding="8,4" Margin="0,0,6,0"
                         ToolTip="고정된 폴더 목록 열기 (Ctrl+Shift+B)"
                         AutomationProperties.Name="즐겨찾기 목록"
                         Click="Bookmarks_Click"/>
-                <Button Content="일괄 변경" ToolTip="선택 파일의 이름/확장자 일괄 변경과 미리보기"
+                <Button x:Name="SendToOtherPaneButton" Content="⇄ 보내기 ▾" Padding="8,4" Margin="0,0,4,0"
+                        ToolTip="활성 패널의 현재 폴더를 지정한 패널(1~4)의 새 탭으로 보내기 · Ctrl+M: 다음 패널"
+                        AutomationProperties.Name="지정한 패널에 새 탭으로 보내기"
+                        Click="SendToOtherPane_Click"/>
+                <ToggleButton x:Name="CompareToggleButton" Content="≍ 비교"
+                              Style="{StaticResource ToolbarToggleStyle}"
+                              Margin="0,0,4,0"
+                              ToolTip="두 패널 파일·폴더 차이 비교 켜기/끄기 (F8)"
+                              AutomationProperties.Name="두 패널 폴더 비교"
+                              Checked="CompareToggle_Changed"
+                              Unchecked="CompareToggle_Changed"/>
+                <ToggleButton x:Name="CompareDiffOnlyToggle" Content="차이만"
+                              Style="{StaticResource ToolbarToggleStyle}"
+                              Visibility="Collapsed" Margin="0,0,6,0"
+                              ToolTip="차이가 있는 파일·폴더만 필터링해 표시"
+                              AutomationProperties.Name="차이 항목만 표시"
+                              Checked="CompareDiffOnly_Changed"
+                              Unchecked="CompareDiffOnly_Changed"/>
+                <Button Content="일괄 변경" Padding="9,4" ToolTip="선택 파일의 이름/확장자 일괄 변경과 미리보기"
                         Click="BatchRename_Click"/>
             </StackPanel>
         </DockPanel>
@@ -272,7 +309,7 @@
                         <StackPanel>
                             <TextBlock Text="★ 즐겨찾기 폴더" FontSize="15" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimary}"/>
-                            <TextBlock Text="클릭하면 활성 패널에 열립니다 · Ctrl+1–9 빠른 이동"
+                            <TextBlock Text="클릭하면 활성 패널에 열립니다 · 최대 9개 (Ctrl+1–9 빠른 이동)"
                                        FontSize="11" Margin="0,2,0,0"
                                        Foreground="{DynamicResource TextSecondary}"/>
                         </StackPanel>

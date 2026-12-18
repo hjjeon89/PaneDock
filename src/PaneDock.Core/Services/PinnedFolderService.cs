@@ -8,8 +8,8 @@ namespace PaneDock.Core.Services;
 /// </summary>
 public static class PinnedFolderService
 {
-    public const int MaxPinnedFolders = 50;
     public const int QuickSlotCount = 9;
+    public const int MaxPinnedFolders = QuickSlotCount;
 
     public static string? NormalizePath(string? path)
     {

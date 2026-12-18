@@ -46,6 +46,8 @@ public sealed class ExplorerKeyboardShortcutsTests
         Check(Key.D9, ModifierKeys.Control, ExplorerShortcutAction.OpenBookmarkSlot);
         Check(Key.NumPad1, ModifierKeys.Control, ExplorerShortcutAction.OpenBookmarkSlot);
         Check(Key.NumPad9, ModifierKeys.Control, ExplorerShortcutAction.OpenBookmarkSlot);
+        Check(Key.M, ModifierKeys.Control, ExplorerShortcutAction.MirrorPathToOtherPane);
+        Check(Key.F8, ModifierKeys.None, ExplorerShortcutAction.ToggleFolderCompare);
     }
 
     [TestMethod]
@@ -90,6 +92,10 @@ public sealed class ExplorerKeyboardShortcutsTests
         Check(Key.B, ModifierKeys.Control, ExplorerShortcutAction.None,
             fileFocused: true, editingText: true);
         Check(Key.D1, ModifierKeys.Control, ExplorerShortcutAction.None,
+            fileFocused: true, editingText: true);
+        Check(Key.M, ModifierKeys.Control, ExplorerShortcutAction.None,
+            fileFocused: true, editingText: true);
+        Check(Key.F8, ModifierKeys.None, ExplorerShortcutAction.None,
             fileFocused: true, editingText: true);
         Check(Key.F5, ModifierKeys.None, ExplorerShortcutAction.None, editingText: true);
     }

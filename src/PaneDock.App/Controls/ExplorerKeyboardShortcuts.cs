@@ -31,7 +31,9 @@ internal enum ExplorerShortcutAction
     ContextMenu,
     ToggleBookmark,
     OpenBookmarks,
-    OpenBookmarkSlot
+    OpenBookmarkSlot,
+    MirrorPathToOtherPane,
+    ToggleFolderCompare
 }
 
 /// <summary>
@@ -91,6 +93,8 @@ internal static class ExplorerKeyboardShortcuts
             (ModifierKeys.Control, >= Key.D1 and <= Key.D9) or
                 (ModifierKeys.Control, >= Key.NumPad1 and <= Key.NumPad9) =>
                 ExplorerShortcutAction.OpenBookmarkSlot,
+            (ModifierKeys.Control, Key.M) => ExplorerShortcutAction.MirrorPathToOtherPane,
+            (ModifierKeys.None, Key.F8) => ExplorerShortcutAction.ToggleFolderCompare,
             _ => ExplorerShortcutAction.None
         };
         if (action != ExplorerShortcutAction.None || !fileListFocused)

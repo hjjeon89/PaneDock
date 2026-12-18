@@ -29,6 +29,28 @@ public sealed class PinnedFolderTests
     }
 
     [TestMethod]
+    public void PinnedFoldersCapAtNineQuickSlots()
+    {
+        Assert.AreEqual(9, PinnedFolderService.MaxPinnedFolders);
+        IReadOnlyList<string> pinned = [];
+        for (var i = 1; i <= 9; i++)
+        {
+            pinned = PinnedFolderService.Toggle(pinned, $@"C:\Folder{i}", out var added);
+            Assert.IsTrue(added);
+        }
+
+        Assert.AreEqual(9, pinned.Count);
+        pinned = PinnedFolderService.Toggle(pinned, @"C:\Folder10", out var addedTenth);
+        Assert.IsFalse(addedTenth);
+        Assert.AreEqual(9, pinned.Count);
+
+        var normalized = PinnedFolderService.NormalizeList(
+            Enumerable.Range(1, 12).Select(i => $@"D:\Item{i}"));
+        Assert.AreEqual(9, normalized.Count);
+        Assert.AreEqual(@"D:\Item9", normalized[^1]);
+    }
+
+    [TestMethod]
     public void MoveReordersAndPreservesNormalizedPaths()
     {
         IReadOnlyList<string> pinned = [@"C:\", @"C:\Work\One", @"D:\Two"];

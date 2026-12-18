@@ -18,7 +18,8 @@ internal static class UpdateHistoryCatalog
     internal static IReadOnlyList<BuiltInReleaseEntry> Entries { get; } =
     [
         new(new Version(1, 3, 0), "2026-12-18",
-            "• 즐겨찾기(고정 폴더) 추가/관리 및 Ctrl+B, Ctrl+Shift+B, Ctrl+1–9 빠른 이동 지원"),
+            "• 즐겨찾기(최대 9개 고정 폴더) 추가/관리 및 Ctrl+B, Ctrl+Shift+B, Ctrl+1–9 빠른 이동 지원\n" +
+            "• 지정한 패널(1~4) 새 탭으로 경로 보내기(Ctrl+M) 및 두 패널 폴더 비교·차이만 보기(F8) 추가"),
         new(new Version(1, 2, 0), "2026-12-17",
             "• 실행 시 백그라운드(12시간 주기)로 GitHub 최신 릴리스를 확인해 새 버전이 있으면 상단 아이콘 배지로 안내\n" +
             "• 상단 아이콘 버튼으로 최근 5개 업데이트 내용 확인 및 릴리스/다운로드 링크 열기\n" +

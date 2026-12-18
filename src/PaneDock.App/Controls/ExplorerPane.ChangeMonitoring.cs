@@ -109,6 +109,7 @@ public partial class ExplorerPane
                     {
                         UpdateStatus();
                         _ = RefreshGitStatusAsync();
+                        EntriesChanged?.Invoke(this, EventArgs.Empty);
                     }
                 }
                 catch (OperationCanceledException)

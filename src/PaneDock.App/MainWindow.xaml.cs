@@ -43,6 +43,10 @@ public partial class MainWindow : Window
     private DateTime? _lastUpdateCheckUtc;
     private string? _latestKnownVersion;
     private IReadOnlyList<string> _pinnedFolders = [];
+    private ExplorerPane? _compareFirstPane;
+    private ExplorerPane? _compareSecondPane;
+    private bool _compareDifferencesOnly;
+    private bool _updatingCompareControls;
     private readonly Version _appVersion;
 
     // Dispatch explorer shortcuts at the window level, before focusable
@@ -221,6 +225,13 @@ public partial class MainWindow : Window
             pane.ToggleBookmarkRequested += (_, _) => ToggleCurrentBookmark(pane);
             pane.OpenBookmarksRequested += (_, _) => ToggleBookmarksPopup(fromClick: false);
             pane.OpenBookmarkSlotRequested += slot => OpenBookmarkSlot(pane, slot);
+            pane.MirrorPathRequested += (_, _) => MirrorActivePanePath(pane);
+            pane.ToggleCompareRequested += (_, _) => ToggleFolderCompare(pane);
+            pane.EntriesChanged += (_, _) =>
+            {
+                if (ReferenceEquals(pane, _compareFirstPane) || ReferenceEquals(pane, _compareSecondPane))
+                    UpdateFolderComparison();
+            };
             pane.FolderSelectionChanged += (_, _) =>
             {
                 if (ReferenceEquals(_activePane, pane))
@@ -232,13 +243,7 @@ public partial class MainWindow : Window
                     return;
                 var transfer = source.GetActiveTabTransfer();
                 if (transfer is null) return;
-                if (target > PaneLayoutInfo.GetPaneCount(_layout))
-                    ApplyLayout(target switch
-                    {
-                        2 => PaneLayout.TwoColumns,
-                        3 => PaneLayout.ThreeLeft,
-                        _ => PaneLayout.FourGrid
-                    });
+                EnsurePaneVisible(target);
                 _panes[target - 1].ReceiveTab(transfer.Value.Path, transfer.Value.State);
                 source.FinishTabMove();
                 SetActivePane(_panes[target - 1]);
@@ -494,7 +499,12 @@ public partial class MainWindow : Window
         if (!PinnedFolderService.CanPin(path))
             return;
 
-        _pinnedFolders = PinnedFolderService.Toggle(_pinnedFolders, path, out _);
+        _pinnedFolders = PinnedFolderService.Toggle(_pinnedFolders, path, out var added);
+        if (!added && !PinnedFolderService.IsPinned(_pinnedFolders, path)
+            && _pinnedFolders.Count >= PinnedFolderService.MaxPinnedFolders)
+        {
+            UpdateActivityText($"즐겨찾기는 최대 {PinnedFolderService.MaxPinnedFolders}개까지 등록할 수 있습니다.");
+        }
         RefreshBookmarksUi();
         ScheduleSessionSave();
     }
@@ -568,7 +578,7 @@ public partial class MainWindow : Window
         BookmarksEmptyText.Visibility = _pinnedFolders.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
         BookmarksButton.Content = _pinnedFolders.Count > 0
-            ? $"★ 즐겨찾기 ({_pinnedFolders.Count}) ▾"
+            ? $"★ 즐겨찾기 ({_pinnedFolders.Count}/{PinnedFolderService.MaxPinnedFolders}) ▾"
             : "★ 즐겨찾기 ▾";
         UpdatePinButtonState();
     }
@@ -581,18 +591,23 @@ public partial class MainWindow : Window
         var currentPath = (_activePane ?? _panes[0]).CurrentPath;
         var canPin = PinnedFolderService.CanPin(currentPath);
         var isPinned = canPin && PinnedFolderService.IsPinned(_pinnedFolders, currentPath);
+        var atLimit = canPin && !isPinned && _pinnedFolders.Count >= PinnedFolderService.MaxPinnedFolders;
 
-        PinFolderButton.IsEnabled = canPin;
+        PinFolderButton.IsEnabled = canPin && !atLimit;
         PinFolderButton.Content = isPinned ? "★" : "☆";
         PinFolderButton.Foreground = (Brush)FindResource(isPinned ? "AccentBrush" : "TextPrimary");
         PinFolderButton.ToolTip = !canPin
             ? "내 PC에서는 즐겨찾기에 고정할 수 없습니다."
-            : isPinned
-                ? "현재 폴더 즐겨찾기 해제 (Ctrl+B)"
-                : "현재 폴더 즐겨찾기 추가 (Ctrl+B)";
+            : atLimit
+                ? $"즐겨찾기는 최대 {PinnedFolderService.MaxPinnedFolders}개까지 등록할 수 있습니다."
+                : isPinned
+                    ? "현재 폴더 즐겨찾기 해제 (Ctrl+B)"
+                    : "현재 폴더 즐겨찾기 추가 (Ctrl+B)";
 
-        BookmarkAddCurrentButton.IsEnabled = canPin;
-        BookmarkAddCurrentButton.Content = isPinned ? "★ 고정됨 (해제)" : "+ 현재 폴더";
+        BookmarkAddCurrentButton.IsEnabled = canPin && !atLimit;
+        BookmarkAddCurrentButton.Content = isPinned
+            ? "★ 고정됨 (해제)"
+            : atLimit ? $"최대 {PinnedFolderService.MaxPinnedFolders}개" : "+ 현재 폴더";
     }
 
     private void SetActivePane(ExplorerPane selected)
@@ -600,10 +615,181 @@ public partial class MainWindow : Window
         _activePane = selected;
         foreach (var pane in _panes)
             pane.SetActive(ReferenceEquals(pane, selected));
-        Activity.Text = $"활성 패널: {selected.Number} · {PaneLayoutInfo.GetPaneCount(_layout)}개 패널";
+        UpdateActivityText();
         UpdatePinButtonState();
         UpdateFolderSummarySelection();
         ScheduleSessionSave();
+    }
+
+    private void UpdateActivityText(string? notice = null)
+    {
+        var active = _activePane ?? _panes[0];
+        var baseText = $"활성 패널: {active.Number} · {PaneLayoutInfo.GetPaneCount(_layout)}개 패널";
+        if (_compareFirstPane is not null && _compareSecondPane is not null)
+        {
+            var firstDiff = _compareFirstPane.CompareSnapshot?.DifferenceCount ?? 0;
+            var secondDiff = _compareSecondPane.CompareSnapshot?.DifferenceCount ?? 0;
+            baseText += $" · 비교 중 (패널 {_compareFirstPane.Number}: {firstDiff:N0} ↔ 패널 {_compareSecondPane.Number}: {secondDiff:N0})";
+        }
+        Activity.Text = string.IsNullOrEmpty(notice) ? baseText : $"{baseText} · {notice}";
+    }
+
+    private void SendToOtherPane_Click(object sender, RoutedEventArgs e)
+    {
+        var source = _activePane ?? _panes[0];
+        var visibleCount = PaneLayoutInfo.GetPaneCount(_layout);
+        var menu = new ContextMenu
+        {
+            PlacementTarget = SendToOtherPaneButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
+        };
+
+        for (var i = 1; i <= _panes.Length; i++)
+        {
+            var targetNumber = i;
+            var targetPane = _panes[targetNumber - 1];
+            var folderLabel = ExplorerLocations.IsThisPc(targetPane.CurrentPath)
+                ? "내 PC"
+                : PinnedFolderService.GetDisplayName(targetPane.CurrentPath);
+
+            string header;
+            bool enabled;
+            if (targetNumber == source.Number)
+            {
+                header = $"패널 {targetNumber} (현재 패널)";
+                enabled = false;
+            }
+            else if (targetNumber > visibleCount)
+            {
+                header = $"패널 {targetNumber} · {folderLabel} ({targetNumber}분할로 확장)";
+                enabled = true;
+            }
+            else
+            {
+                header = $"패널 {targetNumber} · {folderLabel}";
+                enabled = true;
+            }
+
+            var item = new MenuItem { Header = header, IsEnabled = enabled };
+            item.Click += (_, _) => SendPathToPane(source, targetNumber);
+            menu.Items.Add(item);
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void MirrorActivePanePath(ExplorerPane source)
+    {
+        var targetNumber = FolderComparisonService.GetMirrorTargetPaneNumber(source.Number, _layout);
+        SendPathToPane(source, targetNumber);
+    }
+
+    private void SendPathToPane(ExplorerPane source, int targetNumber)
+    {
+        if (targetNumber is < 1 or > 4 || source.Number == targetNumber)
+            return;
+
+        EnsurePaneVisible(targetNumber);
+        var target = _panes[targetNumber - 1];
+        target.OpenInNewTab(source.CurrentPath, activate: false);
+        UpdateActivityText($"패널 {source.Number} 경로를 패널 {target.Number}의 새 탭으로 열었습니다.");
+    }
+
+    private void EnsurePaneVisible(int targetNumber)
+    {
+        if (FolderComparisonService.GetExpandedLayoutForPane(targetNumber, _layout) is { } expanded)
+            ApplyLayout(expanded);
+    }
+
+    private void CompareToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_updatingCompareControls || _panes is null)
+            return;
+
+        if (CompareToggleButton.IsChecked == true)
+            StartFolderCompare(_activePane ?? _panes[0]);
+        else
+            StopFolderCompare();
+    }
+
+    private void CompareDiffOnly_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_updatingCompareControls || _panes is null)
+            return;
+
+        _compareDifferencesOnly = CompareDiffOnlyToggle.IsChecked == true;
+        UpdateFolderComparison();
+    }
+
+    private void ToggleFolderCompare(ExplorerPane source)
+    {
+        if (_compareFirstPane is not null)
+            StopFolderCompare();
+        else
+            StartFolderCompare(source);
+    }
+
+    private void StartFolderCompare(ExplorerPane source)
+    {
+        var pair = FolderComparisonService.GetComparePanePair(source.Number, _layout);
+        if (pair is null)
+        {
+            _updatingCompareControls = true;
+            CompareToggleButton.IsChecked = false;
+            CompareDiffOnlyToggle.IsChecked = false;
+            CompareDiffOnlyToggle.Visibility = Visibility.Collapsed;
+            _updatingCompareControls = false;
+            UpdateActivityText("폴더 비교는 2개 이상의 패널이 표시될 때 사용할 수 있습니다.");
+            return;
+        }
+
+        _compareFirstPane = _panes[pair.Value.FirstPaneNumber - 1];
+        _compareSecondPane = _panes[pair.Value.SecondPaneNumber - 1];
+        _updatingCompareControls = true;
+        CompareToggleButton.IsChecked = true;
+        CompareDiffOnlyToggle.Visibility = Visibility.Visible;
+        _updatingCompareControls = false;
+        UpdateFolderComparison();
+    }
+
+    private void StopFolderCompare()
+    {
+        _compareFirstPane = null;
+        _compareSecondPane = null;
+        _compareDifferencesOnly = false;
+        foreach (var pane in _panes)
+            pane.SetCompareSnapshot(null);
+
+        _updatingCompareControls = true;
+        CompareToggleButton.IsChecked = false;
+        CompareDiffOnlyToggle.IsChecked = false;
+        CompareDiffOnlyToggle.Visibility = Visibility.Collapsed;
+        _updatingCompareControls = false;
+        UpdateActivityText();
+    }
+
+    private void UpdateFolderComparison()
+    {
+        if (_compareFirstPane is null || _compareSecondPane is null)
+            return;
+
+        var visibleCount = PaneLayoutInfo.GetPaneCount(_layout);
+        if (_compareFirstPane.Number > visibleCount || _compareSecondPane.Number > visibleCount)
+        {
+            StopFolderCompare();
+            return;
+        }
+
+        var firstEntries = _compareFirstPane.CurrentEntries;
+        var secondEntries = _compareSecondPane.CurrentEntries;
+        var firstDiffs = FolderComparisonService.Compare(firstEntries, secondEntries);
+        var secondDiffs = FolderComparisonService.Compare(secondEntries, firstEntries);
+
+        _compareFirstPane.SetCompareSnapshot(
+            new FolderCompareSnapshot(firstDiffs, _compareDifferencesOnly, _compareSecondPane.Number));
+        _compareSecondPane.SetCompareSnapshot(
+            new FolderCompareSnapshot(secondDiffs, _compareDifferencesOnly, _compareFirstPane.Number));
+        UpdateActivityText();
     }
 
     private void UpdateFolderSummarySelection(bool force = false)
@@ -898,6 +1084,7 @@ public partial class MainWindow : Window
             var visibleCount = PaneLayoutInfo.GetPaneCount(layout);
             SetActivePane(_activePane.Number <= visibleCount ? _activePane : _panes[0]);
         }
+        UpdateFolderComparison();
         ScheduleSessionSave();
     }
 

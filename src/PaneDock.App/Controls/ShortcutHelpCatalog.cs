@@ -24,7 +24,9 @@ internal static class ShortcutHelpCatalog
             new("Ctrl+F", "현재 폴더 필터", ExplorerShortcutAction.Filter),
             new("Ctrl+E / F3", "전체 파일 검색", ExplorerShortcutAction.GlobalSearch),
             new("A–Z / Shift+A–Z", "파일 목록에서 이름 앞부분으로 선택 이동"),
-            new("F6", "파일 목록·폴더 트리 포커스", ExplorerShortcutAction.FocusNextArea)
+            new("F6", "파일 목록·폴더 트리 포커스", ExplorerShortcutAction.FocusNextArea),
+            new("Ctrl+M", "반대쪽(다음) 패널의 새 탭으로 현재 폴더 열기", ExplorerShortcutAction.MirrorPathToOtherPane),
+            new("F8", "두 패널 폴더 비교 켜기 / 끄기", ExplorerShortcutAction.ToggleFolderCompare)
         ]),
         new("파일 · 폴더",
         [

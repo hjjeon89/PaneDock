@@ -9,6 +9,7 @@
     <UserControl.Resources>
         <local:ShellIconConverter x:Key="ShellIconConverter"/>
         <local:GitStatusBadgeConverter x:Key="GitStatusBadgeConverter"/>
+        <local:CompareBadgeConverter x:Key="CompareBadgeConverter"/>
     </UserControl.Resources>
     <Border x:Name="OuterBorder" BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1" CornerRadius="8"
@@ -279,6 +280,37 @@
                                     </Grid>
                                     <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}"
                                                VerticalAlignment="Center"/>
+                                    <ContentControl Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    Focusable="False">
+                                        <ContentControl.Style>
+                                            <Style TargetType="ContentControl">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <Trigger Property="Content" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ContentControl.Style>
+                                        <ContentControl.Content>
+                                            <MultiBinding Converter="{StaticResource CompareBadgeConverter}">
+                                                <Binding Path="Name"/>
+                                                <Binding Path="IsDrive"/>
+                                                <Binding Path="CompareSnapshot" RelativeSource="{RelativeSource AncestorType={x:Type local:ExplorerPane}}"/>
+                                            </MultiBinding>
+                                        </ContentControl.Content>
+                                        <ContentControl.ContentTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding Background}"
+                                                        CornerRadius="4" Padding="5,1"
+                                                        ToolTip="{Binding Description}">
+                                                    <TextBlock Text="{Binding Label}"
+                                                               Foreground="White"
+                                                               FontSize="10" FontWeight="SemiBold"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ContentControl.ContentTemplate>
+                                    </ContentControl>
                                 </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>

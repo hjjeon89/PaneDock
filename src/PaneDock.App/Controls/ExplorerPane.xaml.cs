@@ -32,11 +32,16 @@ public partial class ExplorerPane : UserControl
     public event EventHandler? GlobalSearchRequested;
     public event EventHandler? SessionChanged;
     public event EventHandler? FolderSelectionChanged;
+    public event EventHandler? EntriesChanged;
     public event EventHandler? ToggleBookmarkRequested;
     public event EventHandler? OpenBookmarksRequested;
     public event Action<int>? OpenBookmarkSlotRequested;
+    public event EventHandler? MirrorPathRequested;
+    public event EventHandler? ToggleCompareRequested;
     public event Action<ExplorerPane, int>? MoveTabRequested;
     public string CurrentPath => SelectedTab?.Path ?? ExplorerLocations.ThisPc;
+    public IReadOnlyList<ExplorerEntry> CurrentEntries =>
+        SelectedTab is { } tab ? tab.Items : [];
 
     // Analyze explicitly selected folders only. Scanning an entire drive
     // automatically when no item is selected would be costly and surprising.
@@ -63,7 +68,8 @@ public partial class ExplorerPane : UserControl
             _ = NavigateAsync(tab, path, addHistory: true);
     }
 
-    public void OpenInNewTab(string path) => AddTab(path);
+    public void OpenInNewTab(string path, bool activate = true) =>
+        AddTab(path, activate: activate);
 
     public int Number { get; }
 
@@ -187,11 +193,34 @@ public partial class ExplorerPane : UserControl
         private set => SetValue(IsActivePaneProperty, value);
     }
 
+    public static readonly DependencyProperty CompareSnapshotProperty =
+        DependencyProperty.Register(nameof(CompareSnapshot), typeof(FolderCompareSnapshot), typeof(ExplorerPane));
+
+    public FolderCompareSnapshot? CompareSnapshot
+    {
+        get => (FolderCompareSnapshot?)GetValue(CompareSnapshotProperty);
+        private set => SetValue(CompareSnapshotProperty, value);
+    }
+
+    public void SetCompareSnapshot(FolderCompareSnapshot? snapshot)
+    {
+        CompareSnapshot = snapshot;
+        if (SelectedTab is { } tab)
+        {
+            tab.View.Refresh();
+            UpdateStatus();
+        }
+    }
+
     private ExplorerTab? SelectedTab => (Tabs.SelectedItem as TabItem)?.Tag as ExplorerTab;
 
-    private void AddTab(string path, bool restoreFallback = false, TabViewState? state = null)
+    private void AddTab(string path, bool restoreFallback = false,
+        TabViewState? state = null, bool activate = true)
     {
         var tab = new ExplorerTab { RequestedPath = path };
+        tab.View.Filter = value => value is ExplorerEntry entry
+            && ExplorerItemFilter.IsVisible(entry, tab.FilterText, tab.ShowHidden)
+            && IsCompareEntryVisible(entry);
         if (state is not null)
         {
             tab.FilterText = state.FilterText;
@@ -253,7 +282,8 @@ public partial class ExplorerPane : UserControl
         _changingTab = false;
         ShowTab(tab);
         _ = NavigateAsync(tab, path, addHistory: true, restoreFallback: restoreFallback);
-        Activated?.Invoke(this, EventArgs.Empty);
+        if (activate)
+            Activated?.Invoke(this, EventArgs.Empty);
         SessionChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -415,7 +445,10 @@ public partial class ExplorerPane : UserControl
             {
                 tab.IsLoading = false;
                 if (ReferenceEquals(SelectedTab, tab))
+                {
                     UpdateStatus();
+                    EntriesChanged?.Invoke(this, EventArgs.Empty);
+                }
                 if (tab.RefreshQueued)
                     RequestSnapshotRefresh(tab);
             }
@@ -460,6 +493,7 @@ public partial class ExplorerPane : UserControl
         UpdateStatus();
         _ = SyncFolderTreeAsync();
         _ = RefreshGitStatusAsync();
+        EntriesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void UpdateStatus()
@@ -478,9 +512,13 @@ public partial class ExplorerPane : UserControl
         }
         var count = Files.Items.Count;
         var selected = Files.SelectedItems.Count;
+        var compareSuffix = CompareSnapshot is { } compare
+            ? $" · 패널 {compare.CounterpartPaneNumber} 비교(차이 {compare.DifferenceCount:N0}개)"
+            : "";
         Status.Text = $"{count:N0}개 표시 / 전체 {tab.Items.Count:N0}개"
             + (selected > 0 ? $" · {selected:N0}개 선택" : "")
             + (tab.IsLoading ? " · 읽는 중…" : "")
+            + compareSuffix
             + (tab.WatchError is not null ? " · 자동 감시 연결 대기 중 (F5로 갱신 가능)" : "");
     }
 
@@ -935,6 +973,12 @@ public partial class ExplorerPane : UserControl
                     : key - Key.D1 + 1;
                 OpenBookmarkSlotRequested?.Invoke(slot);
                 break;
+            case ExplorerShortcutAction.MirrorPathToOtherPane:
+                MirrorPathRequested?.Invoke(this, EventArgs.Empty);
+                break;
+            case ExplorerShortcutAction.ToggleFolderCompare:
+                ToggleCompareRequested?.Invoke(this, EventArgs.Empty);
+                break;
         }
         return true;
     }
@@ -980,6 +1024,13 @@ public partial class ExplorerPane : UserControl
 
     private void Activate_OnFocus(object sender, KeyboardFocusChangedEventArgs e) =>
         Activated?.Invoke(this, EventArgs.Empty);
+
+    private bool IsCompareEntryVisible(ExplorerEntry entry)
+    {
+        if (CompareSnapshot is not { DifferencesOnly: true } compare || entry.IsDrive)
+            return true;
+        return compare.Entries.ContainsKey(entry.Name);
+    }
 
     private void Activate_OnMouseDown(object sender, MouseButtonEventArgs e)
     {
