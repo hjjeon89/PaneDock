@@ -36,6 +36,40 @@ public static class SearchResultSelection
             || removed.IsDirectory && IsDescendant(item.FullPath, removed.FullPath))).ToArray();
     }
 
+    public static IReadOnlyList<string> CopyablePaths(IEnumerable<FileSearchResult> selected)
+    {
+        ArgumentNullException.ThrowIfNull(selected);
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in selected)
+        {
+            if (string.IsNullOrWhiteSpace(item.FullPath))
+                continue;
+            if (seen.Add(item.FullPath))
+                result.Add(item.FullPath);
+        }
+        return result;
+    }
+
+    public static string FormatPathClipboardText(IEnumerable<FileSearchResult> selected) =>
+        string.Join(Environment.NewLine, CopyablePaths(selected));
+
+    public static string? TryGetSharedParentFolder(IEnumerable<FileSearchResult> selected)
+    {
+        ArgumentNullException.ThrowIfNull(selected);
+        string? shared = null;
+        foreach (var item in selected)
+        {
+            if (string.IsNullOrWhiteSpace(item.FolderPath))
+                return null;
+            if (shared is null)
+                shared = item.FolderPath;
+            else if (!SamePath(shared, item.FolderPath))
+                return null;
+        }
+        return shared;
+    }
+
     private static bool IsSafeItemPath(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))

@@ -201,10 +201,11 @@ public partial class MainWindow : Window
         };
         SearchPanel.DeletionBusyChanged += busy =>
         {
-            SearchPopup.StaysOpen = busy;
+            SearchPopup.StaysOpen = SearchPanel.IsDeletionRunning;
             GlobalSearchBox.IsEnabled = !busy;
             GlobalSearchButton.IsEnabled = !busy;
         };
+        SearchPanel.PopupStayOpenChanged += stayOpen => SearchPopup.StaysOpen = stayOpen;
         foreach (var pane in _panes)
         {
             pane.Activated += (_, _) => SetActivePane(pane);

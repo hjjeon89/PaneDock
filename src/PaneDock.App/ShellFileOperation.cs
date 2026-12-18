@@ -1,5 +1,7 @@
+using System.Collections.Specialized;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
 
 namespace PaneDock.App;
 
@@ -44,7 +46,21 @@ internal static class ShellFileOperation
     private const uint AddUndoRecord = 0x20000000;
     private const uint RecycleOnDelete = 0x00080000;
     private const uint WarnBeforePermanentDelete = 0x4000;
+    internal const string PreferredDropEffectFormat = "Preferred DropEffect";
     private static readonly Guid ShellItemId = new("43826d1e-e718-42ee-bc55-a1e261c37bfe");
+
+    internal static void CopyPathsToClipboard(IReadOnlyList<string> paths, bool cut = false)
+    {
+        var files = new StringCollection();
+        files.AddRange(paths as string[] ?? paths.ToArray());
+        var data = new DataObject();
+        data.SetFileDropList(files);
+        using var effect = new MemoryStream();
+        effect.Write(BitConverter.GetBytes(cut ? 2 : 1));
+        effect.Position = 0;
+        data.SetData(PreferredDropEffectFormat, effect, autoConvert: false);
+        Clipboard.SetDataObject(data, copy: true);
+    }
 
     public static async Task<bool> RunAsync(
         nint owner, FileCommand command, string folder, string[] paths, string? name = null)

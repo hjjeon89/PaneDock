@@ -191,15 +191,9 @@ public partial class ExplorerPane
                 ? pasteFolder : tab.Path;
             if (command is FileCommand.Copy or FileCommand.Cut)
             {
-                var files = new StringCollection();
-                files.AddRange(selected.Select(entry => entry.FullPath).ToArray());
-                var data = new DataObject();
-                data.SetFileDropList(files);
-                using var effect = new MemoryStream();
-                effect.Write(BitConverter.GetBytes(command == FileCommand.Cut ? 2 : 1));
-                effect.Position = 0;
-                data.SetData(PreferredDropEffect, effect, autoConvert: false);
-                Clipboard.SetDataObject(data, copy: true);
+                ShellFileOperation.CopyPathsToClipboard(
+                    selected.Select(entry => entry.FullPath).ToArray(),
+                    command == FileCommand.Cut);
                 Status.Text = command == FileCommand.Cut
                     ? $"{selected.Length:N0}개 잘라내기" : $"{selected.Length:N0}개 복사";
                 return;

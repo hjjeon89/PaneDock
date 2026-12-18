@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using PaneDock.Core.Models;
 using PaneDock.Core.Services;
@@ -33,16 +34,19 @@ public partial class SearchPanel : UserControl
     private bool _closing;
     private bool _active;
     private bool _deletionRunning;
+    private bool _wpfContextMenuOpen;
+    private bool _shellMenuOpen;
     private int _searchGeneration;
     private int _activationGeneration;
 
     public event Action<string>? NavigateRequested;
     public event Action<string[]>? FileLocationsChanged;
     public event Action<bool>? DeletionBusyChanged;
+    public event Action<bool>? PopupStayOpenChanged;
     public event Action? CloseRequested;
 
     public Window? OwnerWindow { get; set; }
-    public bool IsDeletionRunning => _deletionRunning;
+    public bool IsDeletionRunning => _deletionRunning || _wpfContextMenuOpen || _shellMenuOpen;
 
     public SearchPanel()
     {
@@ -335,9 +339,9 @@ public partial class SearchPanel : UserControl
         var selected = ResultGrid.SelectedItems.OfType<FileSearchResult>().ToArray();
         var folders = selected.Count(item => item.IsDirectory);
         SelectionText.Text = selected.Length == 0
-            ? "선택 0개 · Ctrl/Shift 다중 선택 · Ctrl+A 전체 선택 · Delete 휴지통"
+            ? "선택 0개 · Ctrl/Shift 다중 · Ctrl+A 전체 · Ctrl+C 복사 · Delete 삭제"
             : $"선택 {selected.Length:N0}개 (파일 {selected.Length - folders:N0}, 폴더 {folders:N0})"
-              + " · Delete: 휴지통 이동";
+              + " · Ctrl+C: 복사 · Ctrl+Shift+C: 경로 복사 · Delete: 삭제";
         DeleteResultsButton.IsEnabled = selected.Length > 0
             && !_deletionRunning && _cancellation is null;
     }
@@ -349,6 +353,26 @@ public partial class SearchPanel : UserControl
             e.Handled = true;
             ResultGrid.SelectAll();
         }
+        else if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            CopySelectedFiles();
+        }
+        else if (e.Key == Key.C && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            CopySelectedPaths();
+        }
+        else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            OpenSelected();
+        }
+        else if (e.Key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift)
+        {
+            e.Handled = true;
+            await ShowShellContextMenuAsync(keyboard: true);
+        }
         else if (e.Key == Key.Delete)
         {
             e.Handled = true;
@@ -359,6 +383,208 @@ public partial class SearchPanel : UserControl
             }
             await DeleteSelectedAsync();
         }
+    }
+
+    private void Results_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source)
+        {
+            DependencyObject? current = source;
+            while (current is not null && current is not DataGridRow)
+                current = VisualTreeHelper.GetParent(current);
+            if (current is DataGridRow row && !row.IsSelected)
+                ResultGrid.SelectedItem = row.Item;
+        }
+    }
+
+    private void Results_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        var selected = ResultGrid.SelectedItems.OfType<FileSearchResult>().ToArray();
+        var hasSingle = ResultGrid.SelectedItem is FileSearchResult;
+        var hasAny = selected.Length > 0;
+        var busy = _deletionRunning || _cancellation is not null;
+
+        MenuOpenFile.IsEnabled = hasSingle;
+        MenuOpenLocation.IsEnabled = hasSingle;
+        MenuOpenExplorer.IsEnabled = hasSingle;
+        MenuCopyFiles.IsEnabled = hasAny;
+        MenuCopyPaths.IsEnabled = hasAny;
+        MenuShellMenu.IsEnabled = hasAny && !busy
+            && SearchResultSelection.TryGetSharedParentFolder(selected) is not null;
+        MenuDeleteResults.IsEnabled = hasAny && !busy;
+
+        // Lock SearchPopup open before the nested ContextMenu HWND takes focus.
+        _wpfContextMenuOpen = true;
+        UpdatePopupStayOpen();
+    }
+
+    private void ResultsContextMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        _wpfContextMenuOpen = true;
+        UpdatePopupStayOpen();
+    }
+
+    private void ResultsContextMenu_Closed(object sender, RoutedEventArgs e)
+    {
+        _wpfContextMenuOpen = false;
+        UpdatePopupStayOpen();
+    }
+
+    private void UpdatePopupStayOpen() =>
+        PopupStayOpenChanged?.Invoke(_deletionRunning || _wpfContextMenuOpen || _shellMenuOpen);
+
+    private void CopyResults_Click(object sender, RoutedEventArgs e) => CopySelectedFiles();
+
+    private void CopyPaths_Click(object sender, RoutedEventArgs e) => CopySelectedPaths();
+
+    private void CopySelectedFiles()
+    {
+        var selected = ResultGrid.SelectedItems.OfType<FileSearchResult>().ToArray();
+        var paths = SearchResultSelection.CopyablePaths(selected);
+        if (paths.Count == 0)
+        {
+            StatusText.Text = "복사할 항목을 선택하세요.";
+            return;
+        }
+
+        var existing = paths.Where(path => File.Exists(path) || Directory.Exists(path)).ToArray();
+        if (existing.Length == 0)
+        {
+            StatusText.Text = "선택 항목이 현재 디스크에 없어 복사할 수 없습니다.";
+            return;
+        }
+
+        try
+        {
+            ShellFileOperation.CopyPathsToClipboard(existing);
+            StatusText.Text = existing.Length == paths.Count
+                ? $"{existing.Length:N0}개 항목을 클립보드에 복사했습니다."
+                : $"{existing.Length:N0}개 항목 복사됨 (존재하지 않는 {paths.Count - existing.Length:N0}개 제외)";
+        }
+        catch (ExternalException ex)
+        {
+            StatusText.Text = "클립보드 복사 실패: " + ex.Message;
+        }
+    }
+
+    private void CopySelectedPaths()
+    {
+        var selected = ResultGrid.SelectedItems.OfType<FileSearchResult>().ToArray();
+        var paths = SearchResultSelection.CopyablePaths(selected);
+        if (paths.Count == 0)
+        {
+            StatusText.Text = "경로를 복사할 항목을 선택하세요.";
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(SearchResultSelection.FormatPathClipboardText(selected));
+            StatusText.Text = $"{paths.Count:N0}개 전체 경로를 클립보드에 복사했습니다.";
+        }
+        catch (ExternalException ex)
+        {
+            StatusText.Text = "경로 복사 실패: " + ex.Message;
+        }
+    }
+
+    private void OpenInExplorer_Click(object sender, RoutedEventArgs e)
+    {
+        if (ResultGrid.SelectedItem is not FileSearchResult item)
+            return;
+
+        try
+        {
+            if (File.Exists(item.FullPath) || Directory.Exists(item.FullPath))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{item.FullPath}\"")
+                {
+                    UseShellExecute = true
+                });
+            }
+            else if (Directory.Exists(item.FolderPath))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", item.FolderPath)
+                {
+                    UseShellExecute = true
+                });
+            }
+            else
+            {
+                StatusText.Text = $"대상 위치를 찾을 수 없습니다: {item.FullPath}";
+            }
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException
+                                   or UnauthorizedAccessException or InvalidOperationException)
+        {
+            StatusText.Text = "Windows 탐색기 실행 실패: " + ex.Message;
+        }
+    }
+
+    private async void ShowShellMenu_Click(object sender, RoutedEventArgs e) =>
+        await ShowShellContextMenuAsync(keyboard: false);
+
+    private async Task ShowShellContextMenuAsync(bool keyboard)
+    {
+        if (_closing || _deletionRunning || _cancellation is not null)
+            return;
+
+        var selected = ResultGrid.SelectedItems.OfType<FileSearchResult>().ToArray();
+        if (selected.Length == 0)
+            return;
+
+        var parentFolder = SearchResultSelection.TryGetSharedParentFolder(selected);
+        if (string.IsNullOrWhiteSpace(parentFolder) || !Directory.Exists(parentFolder))
+        {
+            StatusText.Text = "서로 다른 폴더의 항목이 함께 선택되어 Windows Shell 메뉴를 열 수 없습니다.";
+            return;
+        }
+
+        if (PresentationSource.FromVisual(this) is not HwndSource source)
+            return;
+
+        var paths = SearchResultSelection.CopyablePaths(selected).ToArray();
+        var anchor = keyboard && ResultGrid.SelectedItem is not null
+            ? (ResultGrid.ItemContainerGenerator.ContainerFromItem(ResultGrid.SelectedItem) as FrameworkElement ?? ResultGrid)
+            : ResultGrid;
+        var point = anchor.PointToScreen(
+            keyboard ? new Point(16, Math.Min(anchor.ActualHeight, 28)) : Mouse.GetPosition(ResultGrid));
+
+        _shellMenuOpen = true;
+        UpdatePopupStayOpen();
+        ShellContextMenuService.Result result;
+        try
+        {
+            result = ShellContextMenuService.Show(
+                source, parentFolder, paths, (int)point.X, (int)point.Y,
+                !keyboard && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift),
+                [], selected.Length == 1 && selected[0].IsDirectory);
+        }
+        finally
+        {
+            _shellMenuOpen = false;
+            UpdatePopupStayOpen();
+        }
+
+        if (result.Error is { } error)
+        {
+            StatusText.Text = "Windows 메뉴 오류: " + error;
+            return;
+        }
+        if (result.Action == FileCommand.Copy)
+            CopySelectedFiles();
+        else if (result.Action == FileCommand.Cut)
+        {
+            ShellFileOperation.CopyPathsToClipboard(paths, cut: true);
+            StatusText.Text = $"{paths.Length:N0}개 항목을 잘라냈습니다.";
+        }
+        else if (result.Action == FileCommand.Delete)
+            await DeleteSelectedAsync();
+        else if (result.OpenFolder)
+            NavigateRequested?.Invoke(selected[0].FolderPath);
+
+        if (result.NativeInvoked)
+            FileLocationsChanged?.Invoke([parentFolder]);
     }
 
     private async void DeleteSelected_Click(object sender, RoutedEventArgs e) =>

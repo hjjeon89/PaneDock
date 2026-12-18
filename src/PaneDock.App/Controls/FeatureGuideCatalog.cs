@@ -40,8 +40,8 @@ internal static class FeatureGuideCatalog
                 "상단 검색창에 입력하면 Everything(일반 버전) 인덱스를 조회해 약 230ms 후 결과 팝업을 표시합니다. *.pdf 등 Everything 문법과 현재 폴더/전체 PC 범위 지정을 지원합니다."),
             new("미연결 안내 및 직접 검색",
                 "Everything이 실행되지 않았거나 서비스 세션에만 있는 경우 원인을 안내하며, 필요 시 '직접 검색(느림)'을 선택해 디스크를 직접 검색할 수 있습니다."),
-            new("검색 결과 정리",
-                "검색 결과에서 Ctrl/Shift 다중 선택, Ctrl+A 전체 선택, Delete 휴지통 이동, 파일 실행 및 '위치 열기'를 바로 수행할 수 있습니다.")
+            new("검색 결과 정리 · 복사 · 우클릭 메뉴",
+                "검색 결과에서 Ctrl/Shift 다중 선택, Ctrl+A 전체 선택, Ctrl+C 파일 복사, Ctrl+Shift+C 전체 경로 복사, Delete 휴지통 이동과 우클릭 메뉴(파일 열기·PaneDock/탐색기 위치 열기·Windows Shell 메뉴)를 바로 사용할 수 있습니다."),
         ]),
         new("4. 파일 작업 · 일괄 변경 · 폴더 분석",
         [

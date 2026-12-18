@@ -51,6 +51,27 @@ public sealed class SearchSelectionTests
         Assert.AreEqual(safe, targets[0]);
     }
 
+    [TestMethod]
+    public void CopyablePathsAndSharedParentHandleMultiSelectionCleanly()
+    {
+        var first = Item(@"C:\Work\Alpha\one.txt");
+        var second = Item(@"C:\Work\Alpha\two.txt");
+        var otherFolder = Item(@"D:\Docs\three.txt");
+
+        var copied = SearchResultSelection.CopyablePaths([first, second, first]);
+        CollectionAssert.AreEqual(
+            new[] { @"C:\Work\Alpha\one.txt", @"C:\Work\Alpha\two.txt" },
+            copied.ToArray());
+
+        Assert.AreEqual(
+            string.Join(Environment.NewLine, copied),
+            SearchResultSelection.FormatPathClipboardText([first, second]));
+
+        Assert.AreEqual(@"C:\Work\Alpha", SearchResultSelection.TryGetSharedParentFolder([first, second]));
+        Assert.IsNull(SearchResultSelection.TryGetSharedParentFolder([first, otherFolder]));
+        Assert.IsNull(SearchResultSelection.TryGetSharedParentFolder([]));
+    }
+
     private static FileSearchResult Item(string path, bool isDirectory = false) =>
         new(Path.GetFileName(path), path, Path.GetDirectoryName(path) ?? "",
             isDirectory, null, DateTime.MinValue);
