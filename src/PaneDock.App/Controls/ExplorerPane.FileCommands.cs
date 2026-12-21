@@ -14,7 +14,6 @@ namespace PaneDock.App.Controls;
 
 public partial class ExplorerPane
 {
-    private const string PreferredDropEffect = "Preferred DropEffect";
     private static bool _fileOperationRunning;
     private readonly DispatcherTimer _fileFeedbackTimer =
         new() { Interval = TimeSpan.FromSeconds(8) };
@@ -207,27 +206,15 @@ public partial class ExplorerPane
             if (command == FileCommand.Paste)
             {
                 var beforeRead = GetClipboardSequenceNumber();
-                var data = Clipboard.GetDataObject();
-                if (data is null || !data.TryGetData<string[]>(DataFormats.FileDrop, out var clipboardPaths)
-                    || clipboardPaths is not { Length: > 0 })
+                if (!ShellFileOperation.TryReadClipboardFileTransfer(
+                        Clipboard.GetDataObject(), out var clipboardPaths, out var isMove, out var clipboardError))
                 {
-                    Status.Text = "붙여넣을 파일이나 폴더가 없습니다.";
+                    ShowFileFeedback(clipboardError!);
                     return;
                 }
 
                 paths = clipboardPaths;
-                var dropEffect = 1;
-                if (data.GetDataPresent(PreferredDropEffect, autoConvert: false))
-                {
-                    dropEffect = data.TryGetData<MemoryStream>(PreferredDropEffect, autoConvert: false, out var effect)
-                        && effect!.Length >= 4 ? BitConverter.ToInt32(effect.ToArray()) : 0;
-                }
-                if (dropEffect is not (1 or 2))
-                {
-                    Status.Text = "붙여넣을 수 있는 파일 복사 또는 이동 데이터가 아닙니다.";
-                    return;
-                }
-                command = dropEffect == 2 ? FileCommand.Cut : FileCommand.Copy;
+                command = isMove ? FileCommand.Cut : FileCommand.Copy;
                 if (beforeRead == GetClipboardSequenceNumber())
                     clipboardSequence = beforeRead;
             }

@@ -13,7 +13,7 @@ Windows 11 스타일의 한 화면에서 1~4개 파일 탐색 패널을 자유�
 
 ### 1. 설치 파일로 바로 설치하기 (권장)
 
-1. [GitHub Releases](https://github.com/hjjeon89/PaneDock/releases)에서 최신 `PaneDock-Setup-V1.3.0.exe`를 내려받아 실행합니다.
+1. [GitHub Releases](https://github.com/hjjeon89/PaneDock/releases)에서 최신 `PaneDock-Setup-V1.3.1.exe`를 내려받아 실행합니다.
 2. 메뉴에서 원하는 작업을 선택합니다(콘솔에서 `install` / `modify` / `uninstall` 인자 직접 전달 가능).
    - **1. Install**: `%LOCALAPPDATA%\Programs\PaneDock`에 설치하고 시작 메뉴 바로가기·Windows 앱 목록에 등록합니다.
      대상 PC에 일반 버전 **Everything**이 없으면 내장된 공식 설치 파일로 함께 설치하고 백그라운드로 실행합니다.
@@ -195,6 +195,8 @@ PaneDock와 함께 배포합니다. MIT 라이선스 및 관련 저작권 고지
 
 ### 검증 현황
 
+- 2026-12-18 **V1.3.1 Windows 탐색기 클립보드 붙여넣기 수정**: `ShellFileOperation.TryResolveDropEffect` 및 `TryReadClipboardFileTransfer`를 추가해 Windows 탐색기 복사(`Ctrl+C`, `Preferred DropEffect = 5`)와 잘라내기(`Ctrl+X`, `2`/`6`) 비트마스크 및 외부 `IDataObject` 읽기를 처리하도록 수정하고 회귀 테스트를 추가. `PaneDock-Setup-V1.3.1.exe` 빌드, `Installer.Tests.ps1` 및 **MSTest 95/95 통과**.
+
 - 2026-12-18 **V1.3.0 (3번) 검색 결과 팝업 강화 (`Ctrl+C`, 경로 복사, 우클릭 메뉴)**: `SearchResultSelection`에 `CopyablePaths`·`FormatPathClipboardText`·`TryGetSharedParentFolder`를 추가하고, `ShellFileOperation.CopyPathsToClipboard` 공용 헬퍼를 추출해 `SearchPanel`에서 `Ctrl+C` 파일 복사, `Ctrl+Shift+C` 전체 경로 복사, `Enter` 실행, `Shift+F10` Windows Shell 메뉴, 우클릭 컨텍스트 메뉴(열기·PaneDock 위치 열기·Windows 탐색기 선택 열기·복사·경로 복사·Shell 메뉴·삭제) 및 팝업 닫힘 방지(`PopupStayOpenChanged`)를 구현. Release 빌드·앱 실행 확인 및 **MSTest 94/94 통과**.
 
 - 2026-12-18 **V1.3.0 (2번) 패널 간 경로 보내기 및 두 패널 폴더 비교 추가**: `FolderComparisonService`와 `CompareBadgeConverter`를 추가해 상단 **⇄ 보내기 ▾**(패널 1~4 지정 새 탭 열기·레이아웃 자동 확장, `Ctrl+M` 다음 패널 보내기)와 **≍ 비교**(`F8`, `유일`·`최신`·`이전`·`크기`·`유형` 차이 배지·2초 타임스탬프 허용 오차·`차이만` 필터링 및 파일 변경 시 자동 재계산)를 구현하고 즐겨찾기 최대 9개(`Ctrl+1–9`) 제한·안내/이력을 업데이트. Release 빌드·앱 실행 확인 및 **MSTest 93/93 통과**.
@@ -367,7 +369,7 @@ PaneDock는 **`MAJOR.MINOR.FIX`** 3단계 버전 규칙을 따르며, [PaneDock.
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Installer.Tests.ps1
 ```
 
-버전이 `1.3.0`이면 `build\Installer\PaneDock-Setup-V1.3.0.exe`가 생성됩니다. (`build-installer`는 최초 실행 시 `build\Cache`에 공식 Everything 설치 파일을 내려받아 SHA-256 검증 후 내장합니다.)
+버전이 `1.3.1`이면 `build\Installer\PaneDock-Setup-V1.3.1.exe`가 생성됩니다. (`build-installer`는 최초 실행 시 `build\Cache`에 공식 Everything 설치 파일을 내려받아 SHA-256 검증 후 내장합니다.)
 받는 PC에서는 이 파일 하나로 .NET SDK 설치나 외부 다운로드 없이 PaneDock와 Everything을 함께 설치할 수 있습니다.
 
 - **Install**은 현재 사용자 계정에 새로 설치합니다. 기본 경로는 `%LOCALAPPDATA%\Programs\PaneDock`입니다.
@@ -378,8 +380,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Installer.Tests.ps1
 - **Uninstall**은 PaneDock 관리 파일과 바로가기를 제거하고 사용자 설정, 비관리 파일 및 별도 설치된 Everything은 보존합니다.
   Windows에 등록된 이후에는 **설정 → 앱 → 설치된 앱** 또는 **제어판 → 프로그램 및 기능**에서도 제거할 수 있습니다.
 
-콘솔에서 실행할 때는 `PaneDock-Setup-V1.3.0.exe install`, `PaneDock-Setup-V1.3.0.exe modify`,
-`PaneDock-Setup-V1.3.0.exe uninstall`로 메뉴를 바로 선택할 수 있습니다. 명령 뒤에
+콘솔에서 실행할 때는 `PaneDock-Setup-V1.3.1.exe install`, `PaneDock-Setup-V1.3.1.exe modify`,
+`PaneDock-Setup-V1.3.1.exe uninstall`로 메뉴를 바로 선택할 수 있습니다. 명령 뒤에
 `--what-if`를 붙이면 변경 내용을 미리 볼 수 있습니다.
 
 ### 소스에서 빌드, 설치 또는 제거

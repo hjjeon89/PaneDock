@@ -17,6 +17,8 @@ internal static class UpdateHistoryCatalog
 
     internal static IReadOnlyList<BuiltInReleaseEntry> Entries { get; } =
     [
+        new(new Version(1, 3, 1), "2026-12-18",
+            "• Windows 탐색기에서 복사(Ctrl+C) 또는 잘라내기(Ctrl+X)한 파일을 PaneDock에 붙여넣기(Ctrl+V)할 때 실패하던 클립보드 비트마스크 처리 오류 수정"),
         new(new Version(1, 3, 0), "2026-12-18",
             "• 즐겨찾기(최대 9개 고정 폴더) 추가/관리 및 Ctrl+B, Ctrl+Shift+B, Ctrl+1–9 빠른 이동 지원\n" +
             "• 지정한 패널(1~4) 새 탭으로 경로 보내기(Ctrl+M) 및 두 패널 폴더 비교·차이만 보기(F8) 추가\n" +

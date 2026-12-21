@@ -180,6 +180,93 @@ public sealed class ExplorerInteractionTests
             throw new AssertFailedException("WPF FileDrop payload check failed.", error);
     }
 
+    [TestMethod]
+    public void ClipboardPasteAcceptsWindowsExplorerCopyAndMoveBitmasks()
+    {
+        Assert.IsTrue(ShellFileOperation.TryResolveDropEffect(1, out var moveCopy) && !moveCopy);
+        Assert.IsTrue(ShellFileOperation.TryResolveDropEffect(5, out var moveExplorerCopy) && !moveExplorerCopy);
+        Assert.IsTrue(ShellFileOperation.TryResolveDropEffect(2, out var moveCut) && moveCut);
+        Assert.IsTrue(ShellFileOperation.TryResolveDropEffect(6, out var moveExplorerCut) && moveExplorerCut);
+        Assert.IsFalse(ShellFileOperation.TryResolveDropEffect(0, out _));
+        Assert.IsFalse(ShellFileOperation.TryResolveDropEffect(4, out _));
+
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var expectedPaths = new[] { @"C:\Temp\alpha.txt", @"C:\Temp\beta.log" };
+
+                DataObject BuildPayload(object? preferredEffect)
+                {
+                    var files = new StringCollection();
+                    files.AddRange(expectedPaths);
+                    var data = new DataObject();
+                    data.SetFileDropList(files);
+                    if (preferredEffect is not null)
+                        data.SetData(ShellFileOperation.PreferredDropEffectFormat, preferredEffect, autoConvert: false);
+                    return data;
+                }
+
+                // 1. Explorer Ctrl+C (5 = COPY | LINK) with stream positioned at end.
+                using (var explorerCopyStream = new MemoryStream(BitConverter.GetBytes(5)))
+                {
+                    explorerCopyStream.Position = explorerCopyStream.Length;
+                    var copyData = BuildPayload(explorerCopyStream);
+                    Assert.IsTrue(ShellFileOperation.TryReadClipboardFileTransfer(
+                        copyData, out var paths, out var isMove, out var err));
+                    Assert.IsNull(err);
+                    Assert.IsFalse(isMove);
+                    CollectionAssert.AreEqual(expectedPaths, paths);
+                }
+
+                // 2. Cut (2 = MOVE) as MemoryStream.
+                using (var cutStream = new MemoryStream(BitConverter.GetBytes(2)))
+                {
+                    var cutData = BuildPayload(cutStream);
+                    Assert.IsTrue(ShellFileOperation.TryReadClipboardFileTransfer(
+                        cutData, out var paths, out var isMove, out var err));
+                    Assert.IsNull(err);
+                    Assert.IsTrue(isMove);
+                    CollectionAssert.AreEqual(expectedPaths, paths);
+                }
+
+                // 3. Move+Link (6) as byte[].
+                var cutBytesData = BuildPayload(BitConverter.GetBytes(6));
+                Assert.IsTrue(ShellFileOperation.TryReadClipboardFileTransfer(
+                    cutBytesData, out var cutBytePaths, out var isCutBytesMove, out var cutBytesErr));
+                Assert.IsNull(cutBytesErr);
+                Assert.IsTrue(isCutBytesMove);
+                CollectionAssert.AreEqual(expectedPaths, cutBytePaths);
+
+                // 4. Missing Preferred DropEffect defaults to Copy.
+                var defaultData = BuildPayload(null);
+                Assert.IsTrue(ShellFileOperation.TryReadClipboardFileTransfer(
+                    defaultData, out var defaultPaths, out var defaultMove, out var defaultErr));
+                Assert.IsNull(defaultErr);
+                Assert.IsFalse(defaultMove);
+                CollectionAssert.AreEqual(expectedPaths, defaultPaths);
+
+                // 5. Link-only (4) must be rejected cleanly.
+                using (var linkOnlyStream = new MemoryStream(BitConverter.GetBytes(4)))
+                {
+                    var linkData = BuildPayload(linkOnlyStream);
+                    Assert.IsFalse(ShellFileOperation.TryReadClipboardFileTransfer(
+                        linkData, out var rejectedPaths, out _, out var rejectedErr));
+                    Assert.AreEqual(0, rejectedPaths.Length);
+                    Assert.IsFalse(string.IsNullOrWhiteSpace(rejectedErr));
+                }
+            }
+            catch (Exception ex) { error = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(10)),
+            "STA clipboard paste validation timed out.");
+        if (error is not null)
+            throw new AssertFailedException("Clipboard paste bitmask check failed.", error);
+    }
+
     private static string CreateTestRoot()
     {
         var folder = Path.Combine(Path.GetTempPath(), "PaneDock-explorer-tests-" + Guid.NewGuid().ToString("N"));

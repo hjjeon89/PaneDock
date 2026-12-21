@@ -47,6 +47,8 @@ internal static class ShellFileOperation
     private const uint RecycleOnDelete = 0x00080000;
     private const uint WarnBeforePermanentDelete = 0x4000;
     internal const string PreferredDropEffectFormat = "Preferred DropEffect";
+    internal const int DropEffectCopy = 1;
+    internal const int DropEffectMove = 2;
     private static readonly Guid ShellItemId = new("43826d1e-e718-42ee-bc55-a1e261c37bfe");
 
     internal static void CopyPathsToClipboard(IReadOnlyList<string> paths, bool cut = false)
@@ -56,10 +58,121 @@ internal static class ShellFileOperation
         var data = new DataObject();
         data.SetFileDropList(files);
         using var effect = new MemoryStream();
-        effect.Write(BitConverter.GetBytes(cut ? 2 : 1));
+        effect.Write(BitConverter.GetBytes(cut ? DropEffectMove : DropEffectCopy));
         effect.Position = 0;
         data.SetData(PreferredDropEffectFormat, effect, autoConvert: false);
         Clipboard.SetDataObject(data, copy: true);
+    }
+
+    internal static bool TryResolveDropEffect(int dropEffect, out bool isMove)
+    {
+        if ((dropEffect & DropEffectCopy) != 0)
+        {
+            isMove = false;
+            return true;
+        }
+        if ((dropEffect & DropEffectMove) != 0)
+        {
+            isMove = true;
+            return true;
+        }
+        isMove = false;
+        return false;
+    }
+
+    internal static bool TryReadClipboardFileTransfer(
+        IDataObject? data, out string[] paths, out bool isMove, out string? error)
+    {
+        paths = [];
+        isMove = false;
+        error = null;
+
+        if (data is null || !data.GetDataPresent(DataFormats.FileDrop))
+        {
+            error = "붙여넣을 파일이나 폴더가 없습니다.";
+            return false;
+        }
+
+        var rawPaths = data.GetData(DataFormats.FileDrop);
+        if (rawPaths is string[] arrayPaths && arrayPaths.Length > 0)
+        {
+            paths = arrayPaths;
+        }
+        else if (rawPaths is StringCollection collection && collection.Count > 0)
+        {
+            paths = new string[collection.Count];
+            collection.CopyTo(paths, 0);
+        }
+        else if (data.TryGetData<string[]>(DataFormats.FileDrop, out var typedPaths)
+                 && typedPaths is { Length: > 0 })
+        {
+            paths = typedPaths;
+        }
+        else
+        {
+            error = "붙여넣을 파일이나 폴더가 없습니다.";
+            return false;
+        }
+
+        if (data.GetDataPresent(PreferredDropEffectFormat, autoConvert: false))
+        {
+            var rawEffect = data.GetData(PreferredDropEffectFormat, autoConvert: false);
+            if (rawEffect is null && data.TryGetData<MemoryStream>(PreferredDropEffectFormat, autoConvert: false, out var streamEffect))
+                rawEffect = streamEffect;
+
+            if (!TryReadDropEffectValue(rawEffect, out var dropEffect)
+                || !TryResolveDropEffect(dropEffect, out isMove))
+            {
+                paths = [];
+                error = "붙여넣을 수 있는 파일 복사 또는 이동 데이터가 아닙니다.";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool TryReadDropEffectValue(object? raw, out int dropEffect)
+    {
+        if (raw is Stream stream)
+        {
+            if (stream.CanSeek)
+                stream.Position = 0;
+
+            var buffer = new byte[4];
+            var offset = 0;
+            while (offset < buffer.Length)
+            {
+                var read = stream.Read(buffer, offset, buffer.Length - offset);
+                if (read == 0)
+                    break;
+                offset += read;
+            }
+
+            if (offset == buffer.Length)
+            {
+                dropEffect = BitConverter.ToInt32(buffer, 0);
+                return true;
+            }
+        }
+        else if (raw is byte[] { Length: >= 4 } bytes)
+        {
+            dropEffect = BitConverter.ToInt32(bytes, 0);
+            return true;
+        }
+        else if (raw is int intValue)
+        {
+            dropEffect = intValue;
+            return true;
+        }
+        else if (raw is uint uintValue)
+        {
+            dropEffect = unchecked((int)uintValue);
+            return true;
+        }
+
+        dropEffect = 0;
+        return false;
     }
 
     public static async Task<bool> RunAsync(
