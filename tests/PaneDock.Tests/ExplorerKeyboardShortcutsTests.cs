@@ -123,6 +123,39 @@ public sealed class ExplorerKeyboardShortcutsTests
     }
 
     [TestMethod]
+    public void ResolveTargetPanePrefersVisibleActivePaneOverStaleKeyboardFocus()
+    {
+        var pane1 = new FakePane { IsVisible = true, HasFocus = true };
+        var pane2 = new FakePane { IsVisible = true, HasFocus = false };
+        var panes = new[] { pane1, pane2 };
+
+        Assert.AreSame(pane2, ExplorerKeyboardShortcuts.ResolveTargetPane(
+            panes, pane2, p => p.IsVisible, p => p.HasFocus),
+            "Active pane must receive shortcuts even if another pane still holds stale focus.");
+
+        pane2.HasFocus = false;
+        pane1.HasFocus = false;
+        Assert.AreSame(pane2, ExplorerKeyboardShortcuts.ResolveTargetPane(
+            panes, pane2, p => p.IsVisible, p => p.HasFocus));
+
+        pane2.IsVisible = false;
+        pane1.HasFocus = true;
+        Assert.AreSame(pane1, ExplorerKeyboardShortcuts.ResolveTargetPane(
+            panes, pane2, p => p.IsVisible, p => p.HasFocus),
+            "When active pane is hidden, fallback should use a visible focused pane.");
+
+        pane1.IsVisible = false;
+        Assert.IsNull(ExplorerKeyboardShortcuts.ResolveTargetPane(
+            panes, pane2, p => p.IsVisible, p => p.HasFocus));
+    }
+
+    private sealed class FakePane
+    {
+        public bool IsVisible { get; set; }
+        public bool HasFocus { get; set; }
+    }
+
+    [TestMethod]
     public void PermanentDeleteNeverUsesRecycleOrUndoFlags()
     {
         const uint recycle = 0x00080000;

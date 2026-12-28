@@ -77,9 +77,12 @@ public partial class MainWindow : Window
             || SearchPanel.IsKeyboardFocusWithin)
             return;
 
-        var target = panes.FirstOrDefault(pane => pane.IsKeyboardFocusWithin)
-                     ?? _activePane;
-        if (target is null || !target.IsVisible)
+        var target = ExplorerKeyboardShortcuts.ResolveTargetPane(
+            panes,
+            _activePane,
+            pane => pane.IsVisible,
+            pane => pane.IsKeyboardFocusWithin);
+        if (target is null)
             return;
         if (target.TryHandleShortcut(e))
         {
@@ -616,6 +619,11 @@ public partial class MainWindow : Window
         _activePane = selected;
         foreach (var pane in _panes)
             pane.SetActive(ReferenceEquals(pane, selected));
+        if (!_initializing && selected.IsVisible && !selected.IsKeyboardFocusWithin
+            && _panes.Any(pane => !ReferenceEquals(pane, selected) && pane.IsKeyboardFocusWithin))
+        {
+            selected.Focus();
+        }
         UpdateActivityText();
         UpdatePinButtonState();
         UpdateFolderSummarySelection();

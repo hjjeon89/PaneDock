@@ -43,6 +43,26 @@ internal enum ExplorerShortcutAction
 /// </summary>
 internal static class ExplorerKeyboardShortcuts
 {
+    internal static TPane? ResolveTargetPane<TPane>(
+        IReadOnlyList<TPane> panes,
+        TPane? activePane,
+        Func<TPane, bool> isVisible,
+        Func<TPane, bool> hasKeyboardFocus)
+        where TPane : class
+    {
+        if (activePane is not null && isVisible(activePane))
+            return activePane;
+
+        for (var i = 0; i < panes.Count; i++)
+        {
+            var pane = panes[i];
+            if (isVisible(pane) && hasKeyboardFocus(pane))
+                return pane;
+        }
+
+        return null;
+    }
+
     internal static ExplorerShortcutAction Resolve(
         Key key, ModifierKeys modifiers, bool fileListFocused, bool textEditing)
     {

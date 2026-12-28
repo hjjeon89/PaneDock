@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:PaneDock.App.Controls"
              MinWidth="215" MinHeight="175"
+             Focusable="True" IsTabStop="False" FocusVisualStyle="{x:Null}"
               PreviewMouseLeftButtonDown="Activate_OnMouseDown"
               PreviewMouseRightButtonDown="Activate_OnMouseDown"
               GotKeyboardFocus="Activate_OnFocus">

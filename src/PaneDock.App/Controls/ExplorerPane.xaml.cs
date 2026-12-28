@@ -1022,8 +1022,11 @@ public partial class ExplorerPane : UserControl
         return null;
     }
 
-    private void Activate_OnFocus(object sender, KeyboardFocusChangedEventArgs e) =>
-        Activated?.Invoke(this, EventArgs.Empty);
+    private void Activate_OnFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (!IsActivePane)
+            Activated?.Invoke(this, EventArgs.Empty);
+    }
 
     private bool IsCompareEntryVisible(ExplorerEntry entry)
     {
@@ -1036,6 +1039,8 @@ public partial class ExplorerPane : UserControl
     {
         if (!IsActivePane)
             Activated?.Invoke(this, EventArgs.Empty);
+        if (!IsKeyboardFocusWithin)
+            Focus();
     }
 
     private sealed class ExplorerTab
