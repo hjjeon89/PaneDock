@@ -103,4 +103,16 @@ public sealed class PinnedFolderTests
             Directory.Delete(tempDir, recursive: true);
         }
     }
+
+    [TestMethod]
+    public void IsPinnedMatchesNormalizedPathsForTabStarIndicator()
+    {
+        IReadOnlyList<string> pinned = [@"C:\Work\PaneDock", @"D:\"];
+
+        Assert.IsTrue(PinnedFolderService.IsPinned(pinned, @"c:\work\panedock\"));
+        Assert.IsTrue(PinnedFolderService.IsPinned(pinned, @"d:\"));
+        Assert.IsFalse(PinnedFolderService.IsPinned(pinned, @"C:\Work\Other"));
+        Assert.IsFalse(PinnedFolderService.IsPinned(pinned, ExplorerLocations.ThisPc));
+        Assert.IsFalse(PinnedFolderService.IsPinned(pinned, null));
+    }
 }

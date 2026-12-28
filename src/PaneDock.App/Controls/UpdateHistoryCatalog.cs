@@ -17,6 +17,10 @@ internal static class UpdateHistoryCatalog
 
     internal static IReadOnlyList<BuiltInReleaseEntry> Entries { get; } =
     [
+        new(new Version(1, 4, 0), "2026-12-28",
+            "• 즐겨찾기에 등록된 폴더 탭 머리글에 ★ 표시 및 탭 우클릭 메뉴에서 즐겨찾기 추가/해제 지원\n" +
+            "• Git 저장소 폴더에서 상단 '⑂ Git ▾' 메뉴 및 패널 브랜치 배지 클릭으로 Commit, Push, Pull, Fetch, Revert, Clean up 등 실행 지원\n" +
+            "• 사용자 환경에 따라 TortoiseGit 대화상자 우선 실행 및 Git CLI 전용 환경 자동 폴백 지원"),
         new(new Version(1, 3, 1), "2026-12-18",
             "• Windows 탐색기에서 복사(Ctrl+C) 또는 잘라내기(Ctrl+X)한 파일을 PaneDock에 붙여넣기(Ctrl+V)할 때 실패하던 클립보드 비트마스크 처리 오류 수정"),
         new(new Version(1, 3, 0), "2026-12-18",

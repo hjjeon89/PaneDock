@@ -13,7 +13,7 @@ Windows 11 스타일의 한 화면에서 1~4개 파일 탐색 패널을 자유�
 
 ### 1. 설치 파일로 바로 설치하기 (권장)
 
-1. [GitHub Releases](https://github.com/hjjeon89/PaneDock/releases)에서 최신 `PaneDock-Setup-V1.3.1.exe`를 내려받아 실행합니다.
+1. [GitHub Releases](https://github.com/hjjeon89/PaneDock/releases)에서 최신 `PaneDock-Setup-V1.4.0.exe`를 내려받아 실행합니다.
 2. 메뉴에서 원하는 작업을 선택합니다(콘솔에서 `install` / `modify` / `uninstall` 인자 직접 전달 가능).
    - **1. Install**: `%LOCALAPPDATA%\Programs\PaneDock`에 설치하고 시작 메뉴 바로가기·Windows 앱 목록에 등록합니다.
      대상 PC에 일반 버전 **Everything**이 없으면 내장된 공식 설치 파일로 함께 설치하고 백그라운드로 실행합니다.
@@ -83,7 +83,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 - 1 / 2(좌우·상하) / 3(2종) / 4(2×2) 패널 배치와 마우스·키보드 분할 크기 조절. **각 레이아웃의 가로/세로 비율을 별도로 저장하고 재실행 시 복원**
 - 패널별 독립 탭, 경로, 뒤로/앞으로 및 필터·숨김 항목 상태
 - **PC** 버튼으로 내 PC 목록 복귀, Breadcrumb/주소 입력/상위 폴더 이동
-- **즐겨찾기(고정 폴더) & 빠른 이동**: 상단 **☆/★** 버튼 또는 **Ctrl+B**로 최대 9개 폴더를 즐겨찾기에 고정/해제하고, **★ 즐겨찾기 (`Ctrl+Shift+B`)** 팝업에서 클릭 열기·새 탭 열기·순서 변경(`▲`/`▼`)·삭제를 지원합니다. 목록은 `%APPDATA%\PaneDock\workspace.json`에 저장되며 **Ctrl+1–9**로 즉시 이동합니다
+- **즐겨찾기(고정 폴더) & 빠른 이동**: 상단 **☆/★** 버튼, **탭 우클릭** 또는 **Ctrl+B**로 최대 9개 폴더를 즐겨찾기에 고정/해제할 수 있으며, 즐겨찾기에 등록된 폴더를 연 **탭 머리글에 ★ 표시**가 나타납니다. **★ 즐겨찾기 (`Ctrl+Shift+B`)** 팝업에서 클릭 열기·새 탭 열기·순서 변경(`▲`/`▼`)·삭제를 지원하고 **Ctrl+1–9**로 즉시 이동합니다
+- **Git 작업 메뉴 (`⑂ Git ▾`)**: 현재 폴더가 Git 저장소일 때 상단 **⑂ Git ▾** 버튼 또는 각 패널 오른쪽 위 **⑂ 브랜치 배지**를 클릭해 **Commit · Push · Pull · Fetch · Revert · Clean up · Show Log · Diff / Status · Sync**를 바로 실행할 수 있습니다. 사용자 PC에 **TortoiseGit**이 설치돼 있으면 TortoiseGit 대화상자를 실행하고, **Git CLI**만 설치된 환경에서는 확인·실행 결과 창으로 안전하게 동작합니다
 - **패널 간 경로 보내기 & 두 패널 폴더 비교**: 상단 **⇄ 보내기 ▾** 메뉴에서 보낼 패널(1~4, 현재 폴더 미리보기 표시)을 직접 지정해 새 탭으로 열거나 **Ctrl+M**으로 다음 패널에 바로 보낼 수 있습니다(숨겨진 패널 선택 시 레이아웃 자동 확장). **≍ 비교 (`F8`)** 버튼으로 두 패널의 항목을 비교해 `유일`·`최신`·`이전`·`크기`·`유형` 차이 배지로 표시하고 **차이만** 필터로 모아 볼 수 있습니다
 - **Breadcrumb 경로 탐색**: 주소의 드라이브/상위 폴더를 클릭해 이동, 펜(✎) 버튼이나 Ctrl+L로 전체 경로 직접 입력. Enter 이동 / Esc 취소. 경로 입력란에 정확히 `cmd` 또는 `cmd.exe`를 입력하면 **현재 패널 폴더를 작업 디렉터리로 하여 명령 프롬프트 실행** (내 PC에서는 사용자 홈 폴더)
 - **주요 기능 안내 창 · 업데이트 확인 · 단축키 도움말**: 창 오른쪽 상단의 **ⓘ 기능** 버튼으로 다중 패널·탭·검색·일괄 변경·폴더 분석·Git 등 전체 기능 안내 창을 띄워 확인할 수 있으며(Esc 닫기), 그 옆의 **아이콘 버튼**으로 실행 시 확인된 GitHub 최신 릴리스 여부(새 버전 시 강조 점 표시)와 최신 변경 내용을 확인하고 릴리스/다운로드 링크를 열 수 있음. **?** 버튼 또는 **F1**로 단축키 목록을 창 안의 팝업으로 표시. 탐색·검색, 파일·폴더, 탭 관리, 도움말 항목별로 분류하여 스크롤할 수 있음. F1·Esc·닫기(×) 버튼으로 닫거나 팝업 바깥을 클릭해 닫을 수 있음. 현재 구현된 탐색기 단축키 목록과 도움말 항목의 일치 여부를 자동 테스트로 확인
@@ -194,6 +195,8 @@ PaneDock와 함께 배포합니다. MIT 라이선스 및 관련 저작권 고지
 외부 프로그램이 동일 시점에 파일을 수정하는 환경에서는 별도 백업이 권장됩니다.
 
 ### 검증 현황
+
+- 2026-12-28 **V1.4.0 탭 즐겨찾기 ★ 표시 및 환경 적응형 Git 작업 메뉴 추가**: `ExplorerPane` 탭 머리글에 즐겨찾기 등록 폴더 `★` 표시 및 탭 우클릭 즐겨찾기 추가/해제를 추가하고, `GitCommandService`와 `GitCliDialogs`를 구현해 상단 **⑂ Git ▾** 드롭다운 및 패널 **⑂ 브랜치 배지** 클릭 메뉴(Commit, Push, Pull, Fetch, Revert, Clean up, Show Log, Diff / Status, Sync)를 추가. TortoiseGit 설치 환경에서는 TortoiseGit 대화상자를, Git CLI만 설치된 환경에서는 확인·실행 결과 창을 자동 사용. Debug/Release 빌드(경고·오류 0건) 및 **MSTest 101/101 통과**.
 
 - 2026-12-18 **V1.3.1 Windows 탐색기 클립보드 붙여넣기 수정**: `ShellFileOperation.TryResolveDropEffect` 및 `TryReadClipboardFileTransfer`를 추가해 Windows 탐색기 복사(`Ctrl+C`, `Preferred DropEffect = 5`)와 잘라내기(`Ctrl+X`, `2`/`6`) 비트마스크 및 외부 `IDataObject` 읽기를 처리하도록 수정하고 회귀 테스트를 추가. `PaneDock-Setup-V1.3.1.exe` 빌드, `Installer.Tests.ps1` 및 **MSTest 95/95 통과**.
 

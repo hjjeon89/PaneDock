@@ -36,11 +36,16 @@
                            Margin="10,0" FontWeight="SemiBold"/>
                 <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Content="+"
                         Width="30" Padding="0" ToolTip="새 탭 (Ctrl+T)" Click="NewTab_Click"/>
-                <TextBlock x:Name="GitBranchBadge" DockPanel.Dock="Right"
-                           Visibility="Collapsed" VerticalAlignment="Center"
-                           Margin="4,0,6,0" MaxWidth="90" FontSize="11"
-                           TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource TextSecondary}"/>
+                <Button x:Name="GitBranchBadge" DockPanel.Dock="Right"
+                        Visibility="Collapsed" VerticalAlignment="Center"
+                        Margin="4,0,4,0" Padding="5,2" MinHeight="0"
+                        MaxWidth="115" FontSize="11"
+                        Background="Transparent" BorderThickness="0"
+                        Foreground="{DynamicResource TextSecondary}"
+                        AutomationProperties.Name="Git 브랜치 및 메뉴"
+                        Click="GitBranchBadge_Click">
+                    <TextBlock x:Name="GitBranchText" TextTrimming="CharacterEllipsis"/>
+                </Button>
                 <TabControl x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged"
                             BorderThickness="0" Padding="0"/>
             </DockPanel>

@@ -27,6 +27,7 @@ public partial class ExplorerPane : UserControl
     private bool _updatingFilterControls;
     private bool _applyingSnapshot;
     private int _tabCounter;
+    private IReadOnlyList<string> _pinnedFolders = [];
 
     public event EventHandler? Activated;
     public event EventHandler? GlobalSearchRequested;
@@ -34,6 +35,7 @@ public partial class ExplorerPane : UserControl
     public event EventHandler? FolderSelectionChanged;
     public event EventHandler? EntriesChanged;
     public event EventHandler? ToggleBookmarkRequested;
+    public event Action<string>? ToggleFolderBookmarkRequested;
     public event EventHandler? OpenBookmarksRequested;
     public event Action<int>? OpenBookmarkSlotRequested;
     public event EventHandler? MirrorPathRequested;
@@ -70,6 +72,12 @@ public partial class ExplorerPane : UserControl
 
     public void OpenInNewTab(string path, bool activate = true) =>
         AddTab(path, activate: activate);
+
+    public void SetPinnedFolders(IReadOnlyList<string> pinnedFolders)
+    {
+        _pinnedFolders = pinnedFolders;
+        UpdateTabFavoriteIndicators();
+    }
 
     public int Number { get; }
 
@@ -231,6 +239,15 @@ public partial class ExplorerPane : UserControl
         }
         ApplyTabSort(tab);
         _tabs.Add(tab);
+        var star = new TextBlock
+        {
+            Text = "★",
+            FontSize = 11,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 4, 0),
+            Visibility = Visibility.Collapsed
+        };
+        star.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
         var label = new TextBlock { Text = $"탭 {++_tabCounter}", VerticalAlignment = VerticalAlignment.Center };
         var close = new Button
         {
@@ -247,11 +264,14 @@ public partial class ExplorerPane : UserControl
         };
         close.Click += CloseTab_Click;
         var header = new StackPanel { Orientation = Orientation.Horizontal };
+        header.Children.Add(star);
         header.Children.Add(label);
         header.Children.Add(close);
+        tab.HeaderStar = star;
         tab.HeaderLabel = label;
         _changingTab = true;
         var tabItem = new TabItem { Header = header, Tag = tab, AllowDrop = true };
+        tab.TabItem = tabItem;
         tabItem.PreviewDragEnter += Tab_DragOver;
         tabItem.PreviewDragOver += Tab_DragOver;
         tabItem.PreviewDrop += Tab_Drop;
@@ -276,7 +296,25 @@ public partial class ExplorerPane : UserControl
             sendTo.Items.Add(to);
         }
         context.Items.Add(sendTo);
+        context.Items.Add(new Separator());
+        var toggleFavorite = new MenuItem { Header = "☆ 즐겨찾기에 추가" };
+        toggleFavorite.Click += (_, _) =>
+        {
+            var effectivePath = string.IsNullOrEmpty(tab.Path) ? tab.RequestedPath : tab.Path;
+            if (PinnedFolderService.CanPin(effectivePath))
+                ToggleFolderBookmarkRequested?.Invoke(effectivePath);
+        };
+        context.Items.Add(toggleFavorite);
+        tabItem.ContextMenuOpening += (_, _) =>
+        {
+            var effectivePath = string.IsNullOrEmpty(tab.Path) ? tab.RequestedPath : tab.Path;
+            var canPin = PinnedFolderService.CanPin(effectivePath);
+            var isPinned = canPin && PinnedFolderService.IsPinned(_pinnedFolders, effectivePath);
+            toggleFavorite.IsEnabled = canPin;
+            toggleFavorite.Header = isPinned ? "★ 즐겨찾기에서 해제" : "☆ 즐겨찾기에 추가";
+        };
         tabItem.ContextMenu = context;
+        UpdateTabFavoriteIndicator(tab);
         Tabs.Items.Add(tabItem);
         Tabs.SelectedIndex = _tabs.Count - 1;
         _changingTab = false;
@@ -393,6 +431,7 @@ public partial class ExplorerPane : UserControl
             ? "내 PC"
             : Path.GetFileName(Path.TrimEndingDirectorySeparator(fullPath)) is { Length: > 0 } name
                 ? name : fullPath;
+        UpdateTabFavoriteIndicator(tab);
         if (addHistory)
         {
             tab.History.RemoveRange(tab.HistoryIndex + 1, tab.History.Count - tab.HistoryIndex - 1);
@@ -1043,6 +1082,24 @@ public partial class ExplorerPane : UserControl
             Focus();
     }
 
+    private void UpdateTabFavoriteIndicators()
+    {
+        foreach (var tab in _tabs)
+            UpdateTabFavoriteIndicator(tab);
+    }
+
+    private void UpdateTabFavoriteIndicator(ExplorerTab tab)
+    {
+        var effectivePath = string.IsNullOrEmpty(tab.Path) ? tab.RequestedPath : tab.Path;
+        var isPinned = PinnedFolderService.IsPinned(_pinnedFolders, effectivePath);
+        tab.HeaderStar.Visibility = isPinned ? Visibility.Visible : Visibility.Collapsed;
+        tab.TabItem.ToolTip = ExplorerLocations.IsThisPc(effectivePath)
+            ? "내 PC"
+            : isPinned
+                ? $"{effectivePath}\n★ 즐겨찾기 폴더"
+                : effectivePath;
+    }
+
     private sealed class ExplorerTab
     {
         public string Path { get; set; } = "";
@@ -1050,7 +1107,9 @@ public partial class ExplorerPane : UserControl
         public BatchObservableCollection<ExplorerEntry> Items { get; } = [];
         public ICollectionView View { get; }
         public List<ExplorerEntry> SelectedEntries { get; } = [];
+        public TextBlock HeaderStar { get; set; } = null!;
         public TextBlock HeaderLabel { get; set; } = null!;
+        public TabItem TabItem { get; set; } = null!;
         public string FilterText { get; set; } = "";
         public bool FilterVisible { get; set; }
         public bool ShowHidden { get; set; }

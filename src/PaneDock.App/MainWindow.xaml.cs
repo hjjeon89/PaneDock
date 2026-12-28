@@ -1,12 +1,14 @@
 ﻿using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Security;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using PaneDock.App.Controls;
 using PaneDock.Core.Models;
 using PaneDock.Core.Services;
@@ -48,6 +50,9 @@ public partial class MainWindow : Window
     private bool _compareDifferencesOnly;
     private bool _updatingCompareControls;
     private readonly Version _appVersion;
+    private readonly GitEnvironmentInfo _gitEnvironment =
+        GitCommandService.DetectEnvironment(ReadTortoiseGitProcPathFromRegistry);
+    private ExplorerPane? _gitMenuTargetPane;
 
     // Dispatch explorer shortcuts at the window level, before focusable
     // controls (DataGrid, TabControl, breadcrumb buttons) can consume them.
@@ -69,6 +74,12 @@ public partial class MainWindow : Window
         if (e.Key == Key.Escape && BookmarksPopup.IsOpen)
         {
             BookmarksPopup.IsOpen = false;
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape && GitMenuPopup.IsOpen)
+        {
+            GitMenuPopup.IsOpen = false;
             e.Handled = true;
             return;
         }
@@ -227,10 +238,21 @@ public partial class MainWindow : Window
                 ScheduleSessionSave();
             };
             pane.ToggleBookmarkRequested += (_, _) => ToggleCurrentBookmark(pane);
+            pane.ToggleFolderBookmarkRequested += path => ToggleBookmarkPath(path);
             pane.OpenBookmarksRequested += (_, _) => ToggleBookmarksPopup(fromClick: false);
             pane.OpenBookmarkSlotRequested += slot => OpenBookmarkSlot(pane, slot);
             pane.MirrorPathRequested += (_, _) => MirrorActivePanePath(pane);
             pane.ToggleCompareRequested += (_, _) => ToggleFolderCompare(pane);
+            pane.GitStatusChanged += (_, _) =>
+            {
+                if (ReferenceEquals(_activePane, pane))
+                    UpdateGitMenuButtonState();
+            };
+            pane.GitMenuRequested += (sourcePane, anchor) =>
+            {
+                SetActivePane(sourcePane);
+                OpenGitMenuPopup(sourcePane, anchor);
+            };
             pane.EntriesChanged += (_, _) =>
             {
                 if (ReferenceEquals(pane, _compareFirstPane) || ReferenceEquals(pane, _compareSecondPane))
@@ -310,6 +332,7 @@ public partial class MainWindow : Window
         FolderBreakdownPopup.IsOpen = false;
         ShortcutHelpPopup.IsOpen = false;
         BookmarksPopup.IsOpen = false;
+        GitMenuPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
 
@@ -344,6 +367,7 @@ public partial class MainWindow : Window
         FolderBreakdownPopup.IsOpen = false;
         ShortcutHelpPopup.IsOpen = false;
         BookmarksPopup.IsOpen = false;
+        GitMenuPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
 
@@ -431,6 +455,7 @@ public partial class MainWindow : Window
         }
         FolderBreakdownPopup.IsOpen = false;
         BookmarksPopup.IsOpen = false;
+        GitMenuPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
         ShortcutHelpScroll.ScrollToTop();
@@ -477,6 +502,7 @@ public partial class MainWindow : Window
 
         FolderBreakdownPopup.IsOpen = false;
         ShortcutHelpPopup.IsOpen = false;
+        GitMenuPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
         RefreshBookmarksUi();
@@ -497,9 +523,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ToggleCurrentBookmark(ExplorerPane pane)
+    private void ToggleCurrentBookmark(ExplorerPane pane) =>
+        ToggleBookmarkPath(pane.CurrentPath);
+
+    private void ToggleBookmarkPath(string? path)
     {
-        var path = pane.CurrentPath;
         if (!PinnedFolderService.CanPin(path))
             return;
 
@@ -584,6 +612,11 @@ public partial class MainWindow : Window
         BookmarksButton.Content = _pinnedFolders.Count > 0
             ? $"★ 즐겨찾기 ({_pinnedFolders.Count}/{PinnedFolderService.MaxPinnedFolders}) ▾"
             : "★ 즐겨찾기 ▾";
+        if (_panes is not null)
+        {
+            foreach (var pane in _panes)
+                pane.SetPinnedFolders(_pinnedFolders);
+        }
         UpdatePinButtonState();
     }
 
@@ -626,8 +659,352 @@ public partial class MainWindow : Window
         }
         UpdateActivityText();
         UpdatePinButtonState();
+        UpdateGitMenuButtonState();
         UpdateFolderSummarySelection();
         ScheduleSessionSave();
+    }
+
+    private static string? ReadTortoiseGitProcPathFromRegistry()
+    {
+        var views = new[]
+        {
+            (RegistryHive.LocalMachine, RegistryView.Registry64),
+            (RegistryHive.LocalMachine, RegistryView.Registry32),
+            (RegistryHive.CurrentUser, RegistryView.Default)
+        };
+        foreach (var (hive, view) in views)
+        {
+            try
+            {
+                using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+                using var key = baseKey.OpenSubKey(@"SOFTWARE\TortoiseGit");
+                if (key?.GetValue("ProcPath") is string path && !string.IsNullOrWhiteSpace(path))
+                    return path;
+            }
+            catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException or IOException)
+            {
+                // Ignore restricted or missing registry views.
+            }
+        }
+        return null;
+    }
+
+    private void UpdateGitMenuButtonState()
+    {
+        if (_panes is null || _panes.Length == 0)
+            return;
+
+        var active = _activePane ?? _panes[0];
+        var repoRoot = active.GitSnapshot?.Root ?? active.GitRepositoryRoot;
+        var inRepo = repoRoot is not null;
+
+        GitMenuButton.IsEnabled = inRepo && _gitEnvironment.IsAvailable;
+        GitMenuButton.ToolTip = !inRepo
+            ? "현재 폴더가 Git 저장소가 아닙니다."
+            : !_gitEnvironment.IsAvailable
+                ? "TortoiseGit 또는 Git CLI가 설치되어 있지 않습니다."
+                : $"Git 메뉴 열기 ({_gitEnvironment.BackendDisplayName})\n저장소: {repoRoot}"
+                  + (active.GitSnapshot is { } snap ? $"\n브랜치: {snap.Branch}" : "");
+    }
+
+    private void GitMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (GitMenuPopup.IsOpen)
+        {
+            GitMenuPopup.IsOpen = false;
+            return;
+        }
+        OpenGitMenuPopup(_activePane ?? _panes[0], GitMenuButton);
+    }
+
+    private void GitMenuPopup_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            GitMenuPopup.IsOpen = false;
+            e.Handled = true;
+        }
+    }
+
+    private void OpenGitMenuPopup(ExplorerPane targetPane, UIElement placementTarget)
+    {
+        var repoRoot = targetPane.GitSnapshot?.Root ?? targetPane.GitRepositoryRoot;
+        if (repoRoot is null)
+        {
+            UpdateActivityText("현재 폴더가 Git 저장소가 아닙니다.");
+            return;
+        }
+        if (!_gitEnvironment.IsAvailable)
+        {
+            MessageBox.Show(this,
+                "TortoiseGit 또는 Git CLI를 찾을 수 없습니다.\nTortoiseGit 또는 Git for Windows를 설치한 뒤 다시 시도하세요.",
+                "PaneDock Git", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        FolderBreakdownPopup.IsOpen = false;
+        ShortcutHelpPopup.IsOpen = false;
+        BookmarksPopup.IsOpen = false;
+        if (!SearchPanel.IsDeletionRunning)
+            SearchPopup.IsOpen = false;
+
+        _gitMenuTargetPane = targetPane;
+        var branch = targetPane.GitSnapshot?.Branch ?? "(Git)";
+        GitMenuBranchText.Text = "⑂ " + branch;
+        GitMenuRepoPathText.Text = repoRoot;
+        GitMenuRepoPathText.ToolTip = repoRoot;
+        GitMenuBackendText.Text = _gitEnvironment.BackendDisplayName;
+
+        PopulateGitMenuActions();
+        GitMenuPopup.PlacementTarget = placementTarget;
+
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (!_closing)
+                GitMenuPopup.IsOpen = true;
+        }, DispatcherPriority.Background);
+    }
+
+    private void PopulateGitMenuActions()
+    {
+        GitMenuActionsPanel.Children.Clear();
+        var itemStyle = new Style(typeof(Button), (Style)FindResource(typeof(Button)));
+        itemStyle.Setters.Add(new Setter(BackgroundProperty, Brushes.Transparent));
+        itemStyle.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(0)));
+        itemStyle.Setters.Add(new Setter(PaddingProperty, new Thickness(8, 6, 8, 6)));
+        itemStyle.Setters.Add(new Setter(MarginProperty, new Thickness(0, 1, 0, 1)));
+        itemStyle.Setters.Add(new Setter(MinHeightProperty, 0.0));
+        itemStyle.Setters.Add(new Setter(HorizontalContentAlignmentProperty, HorizontalAlignment.Left));
+        var hoverTrigger = new Trigger { Property = IsMouseOverProperty, Value = true };
+        hoverTrigger.Setters.Add(new Setter(BackgroundProperty, FindResource("SelectionBrush")));
+        itemStyle.Triggers.Add(hoverTrigger);
+
+        foreach (var item in GitCommandService.GetMenuActions())
+        {
+            if (item.StartsGroup && GitMenuActionsPanel.Children.Count > 0)
+            {
+                var sep = new Border { Height = 1, Margin = new Thickness(4, 4, 4, 4) };
+                sep.SetResourceReference(Border.BackgroundProperty, "BorderBrush");
+                GitMenuActionsPanel.Children.Add(sep);
+            }
+
+            var content = new StackPanel();
+            var title = new TextBlock
+            {
+                Text = item.Label,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold
+            };
+            title.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
+            var desc = new TextBlock
+            {
+                Text = item.Description,
+                FontSize = 10,
+                Margin = new Thickness(0, 1, 0, 0)
+            };
+            desc.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+            content.Children.Add(title);
+            content.Children.Add(desc);
+
+            var button = new Button
+            {
+                Style = itemStyle,
+                Content = content,
+                Tag = item.Action,
+                ToolTip = item.Description
+            };
+            button.Click += async (s, _) =>
+            {
+                GitMenuPopup.IsOpen = false;
+                if (s is Button { Tag: GitActionKind action } && _gitMenuTargetPane is { } pane)
+                    await ExecuteGitActionAsync(pane, action);
+            };
+            GitMenuActionsPanel.Children.Add(button);
+        }
+    }
+
+    private async Task ExecuteGitActionAsync(ExplorerPane pane, GitActionKind action)
+    {
+        var repoRoot = pane.GitSnapshot?.Root
+            ?? pane.GitRepositoryRoot
+            ?? GitStatusService.FindRepositoryRoot(pane.CurrentPath);
+        if (repoRoot is null)
+        {
+            UpdateActivityText("현재 폴더가 Git 저장소가 아닙니다.");
+            return;
+        }
+
+        var branch = pane.GitSnapshot?.Branch ?? "Git";
+        var targetPath = GitCommandService.ResolveTargetPath(action, pane.CurrentPath, repoRoot);
+
+        if (_gitEnvironment.PreferredBackend == GitToolBackend.TortoiseGit
+            && _gitEnvironment.TortoiseGitProcPath is { } tortoisePath)
+        {
+            if (!GitCommandService.TryStartTortoiseGit(tortoisePath, action, targetPath, out var process, out var error))
+            {
+                MessageBox.Show(this,
+                    $"TortoiseGit을 실행할 수 없습니다.\n\n{error}",
+                    "PaneDock Git", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            UpdateActivityText($"TortoiseGit {action} 실행: {targetPath}");
+            if (process is not null)
+            {
+                _ = WaitForTortoiseGitAndRefreshAsync(process, repoRoot);
+            }
+            return;
+        }
+
+        if (_gitEnvironment.PreferredBackend != GitToolBackend.GitCli
+            || _gitEnvironment.GitCliPath is not { } gitCliPath)
+        {
+            MessageBox.Show(this,
+                "사용 가능한 Git 도구가 없습니다.",
+                "PaneDock Git", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        switch (action)
+        {
+            case GitActionKind.Commit:
+            {
+                var commitInput = await GitCliDialogs.ShowCommitDialogAsync(this, gitCliPath, repoRoot, branch);
+                if (commitInput is null)
+                    return;
+                await GitCliDialogs.RunWithOutputWindowAsync(
+                    this, "Git Commit", repoRoot, branch,
+                    ct => GitCommandService.CommitAsync(gitCliPath, repoRoot, commitInput.Value.Message, commitInput.Value.StageAll, ct));
+                break;
+            }
+            case GitActionKind.Revert:
+            {
+                var scope = string.Equals(targetPath, repoRoot, StringComparison.OrdinalIgnoreCase) ? null : targetPath;
+                var candidates = await GitCommandService.GetChangedEntriesForRevertAsync(
+                    gitCliPath, repoRoot, scope, CancellationToken.None);
+                if (candidates.Count == 0)
+                {
+                    MessageBox.Show(this, "되돌릴 변경 사항이 없습니다.", "Git Revert",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                var selected = GitCliDialogs.ShowRevertDialog(this, repoRoot, candidates);
+                if (selected is null || selected.Count == 0)
+                    return;
+                await GitCliDialogs.RunWithOutputWindowAsync(
+                    this, "Git Revert", repoRoot, branch,
+                    ct => GitCommandService.RevertPathsAsync(gitCliPath, repoRoot, selected, ct));
+                break;
+            }
+            case GitActionKind.CleanUp:
+            {
+                var scope = string.Equals(targetPath, repoRoot, StringComparison.OrdinalIgnoreCase) ? null : targetPath;
+                var includeIgnored = await GitCliDialogs.ShowCleanUpDialogAsync(this, gitCliPath, repoRoot, scope);
+                if (includeIgnored is null)
+                    return;
+                await GitCliDialogs.RunWithOutputWindowAsync(
+                    this, "Git Clean up", repoRoot, branch,
+                    ct => GitCommandService.ExecuteCleanUpAsync(gitCliPath, repoRoot, scope, includeIgnored.Value, ct));
+                break;
+            }
+            case GitActionKind.StatusDiff:
+            {
+                await GitCliDialogs.RunWithOutputWindowAsync(
+                    this, "Git Diff / Status", repoRoot, branch,
+                    async ct =>
+                    {
+                        var status = await GitCommandService.RunGitCliAsync(
+                            gitCliPath, repoRoot, ["status", "--short", "--branch"], ct);
+                        if (!status.Succeeded || status.Canceled || status.TimedOut)
+                            return status;
+                        var diff = await GitCommandService.RunGitCliAsync(
+                            gitCliPath, repoRoot, ["diff", "--stat"], ct);
+                        var combinedOut = status.StandardOutput.TrimEnd();
+                        if (!string.IsNullOrWhiteSpace(diff.StandardOutput))
+                            combinedOut += Environment.NewLine + Environment.NewLine + diff.StandardOutput.TrimEnd();
+                        return new GitCliExecutionResult(
+                            diff.Succeeded, diff.ExitCode,
+                            $"{status.CommandDisplay} && {diff.CommandDisplay}",
+                            combinedOut,
+                            diff.StandardError);
+                    });
+                break;
+            }
+            case GitActionKind.Sync:
+            {
+                await GitCliDialogs.RunWithOutputWindowAsync(
+                    this, "Git Sync", repoRoot, branch,
+                    async ct =>
+                    {
+                        var fetch = await GitCommandService.RunGitCliAsync(
+                            gitCliPath, repoRoot, ["fetch", "--all", "--prune"], ct);
+                        if (!fetch.Succeeded || fetch.Canceled || fetch.TimedOut)
+                            return fetch;
+                        var status = await GitCommandService.RunGitCliAsync(
+                            gitCliPath, repoRoot, ["status", "--short", "--branch"], ct);
+                        var combinedOut = fetch.StandardOutput.TrimEnd();
+                        if (!string.IsNullOrWhiteSpace(status.StandardOutput))
+                            combinedOut = (combinedOut.Length > 0 ? combinedOut + Environment.NewLine + Environment.NewLine : "")
+                                + status.StandardOutput.TrimEnd();
+                        return new GitCliExecutionResult(
+                            status.Succeeded, status.ExitCode,
+                            $"{fetch.CommandDisplay} && {status.CommandDisplay}",
+                            combinedOut,
+                            string.Join(Environment.NewLine, new[] { fetch.StandardError, status.StandardError }
+                                .Where(s => !string.IsNullOrWhiteSpace(s))));
+                    });
+                break;
+            }
+            default:
+            {
+                var args = GitCommandService.GetSimpleCliArguments(action);
+                var title = $"Git {action}";
+                await GitCliDialogs.RunWithOutputWindowAsync(
+                    this, title, repoRoot, branch,
+                    ct => GitCommandService.RunGitCliAsync(gitCliPath, repoRoot, args, ct));
+                break;
+            }
+        }
+
+        RefreshGitPanesForRepo(repoRoot);
+    }
+
+    private async Task WaitForTortoiseGitAndRefreshAsync(Process process, string repoRoot)
+    {
+        try
+        {
+            await process.WaitForExitAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // Process may already have exited or become inaccessible.
+        }
+        finally
+        {
+            process.Dispose();
+        }
+
+        if (!_closing)
+            RefreshGitPanesForRepo(repoRoot);
+    }
+
+    private void RefreshGitPanesForRepo(string repoRoot)
+    {
+        var normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repoRoot));
+        var prefix = Path.EndsInDirectorySeparator(normalizedRoot)
+            ? normalizedRoot : normalizedRoot + Path.DirectorySeparatorChar;
+
+        foreach (var pane in _panes)
+        {
+            var paneRoot = pane.GitSnapshot?.Root ?? pane.GitRepositoryRoot;
+            var currentPath = pane.CurrentPath;
+            var matchesRepo = (paneRoot is not null && string.Equals(paneRoot, normalizedRoot, StringComparison.OrdinalIgnoreCase))
+                || (!ExplorerLocations.IsThisPc(currentPath)
+                    && (string.Equals(Path.TrimEndingDirectorySeparator(currentPath), normalizedRoot, StringComparison.OrdinalIgnoreCase)
+                        || currentPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
+            if (matchesRepo)
+                pane.RefreshGitStatusNow(refreshFiles: true);
+        }
     }
 
     private void UpdateActivityText(string? notice = null)
@@ -905,6 +1282,7 @@ public partial class MainWindow : Window
     {
         if (SearchPanel.IsDeletionRunning) return;
         BookmarksPopup.IsOpen = false;
+        GitMenuPopup.IsOpen = false;
         SearchPopup.IsOpen = false;
         if (FolderBreakdownPopup.IsOpen)
         {
@@ -1008,6 +1386,7 @@ public partial class MainWindow : Window
         var pane = _activePane ?? _panes[0];
         SearchPanel.PrepareOpen(pane.CurrentPath, GlobalSearchBox.Text);
         BookmarksPopup.IsOpen = false;
+        GitMenuPopup.IsOpen = false;
         FolderBreakdownPopup.IsOpen = false;
         ResizeSearchPopup();
         SearchPopup.IsOpen = true;

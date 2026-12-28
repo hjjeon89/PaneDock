@@ -172,6 +172,11 @@
                               AutomationProperties.Name="차이 항목만 표시"
                               Checked="CompareDiffOnly_Changed"
                               Unchecked="CompareDiffOnly_Changed"/>
+                <Button x:Name="GitMenuButton" Content="⑂ Git ▾" Padding="8,4" Margin="0,0,4,0"
+                        IsEnabled="False"
+                        ToolTip="현재 폴더가 Git 저장소일 때 Git 작업을 실행합니다"
+                        AutomationProperties.Name="Git 메뉴"
+                        Click="GitMenu_Click"/>
                 <Button Content="일괄 변경" Padding="9,4" ToolTip="선택 파일의 이름/확장자 일괄 변경과 미리보기"
                         Click="BatchRename_Click"/>
             </StackPanel>
@@ -281,6 +286,37 @@
                PlacementTarget="{Binding ElementName=GlobalSearchBox}"
                Opened="SearchPopup_Opened" Closed="SearchPopup_Closed">
             <local:SearchPanel x:Name="SearchPanel"/>
+        </Popup>
+        <Popup x:Name="GitMenuPopup" Placement="Bottom" StaysOpen="False"
+               AllowsTransparency="True" VerticalOffset="6"
+               PlacementTarget="{Binding ElementName=GitMenuButton}">
+            <Border Width="270" Padding="10" CornerRadius="9"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    Background="{DynamicResource CardBackground}"
+                    PreviewKeyDown="GitMenuPopup_PreviewKeyDown">
+                <StackPanel>
+                    <DockPanel Margin="4,2,4,8">
+                        <Border DockPanel.Dock="Right" Padding="6,2" CornerRadius="4"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource PanelBackground}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1">
+                            <TextBlock x:Name="GitMenuBackendText" FontSize="10" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentBrush}"/>
+                        </Border>
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock x:Name="GitMenuBranchText" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimary}"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="GitMenuRepoPathText" FontSize="10" Margin="0,2,0,0"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="2,0,2,6"/>
+                    <StackPanel x:Name="GitMenuActionsPanel"/>
+                </StackPanel>
+            </Border>
         </Popup>
         <Popup x:Name="BookmarksPopup" Placement="Bottom" StaysOpen="False"
                AllowsTransparency="True" VerticalOffset="6" HorizontalOffset="-240"
