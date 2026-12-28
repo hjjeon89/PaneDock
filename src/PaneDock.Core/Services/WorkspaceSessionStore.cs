@@ -77,38 +77,77 @@ public sealed class WorkspaceSessionStore
     {
         ArgumentNullException.ThrowIfNull(session);
 
+        var layout = Enum.IsDefined(session.Layout) ? session.Layout : PaneLayout.TwoColumns;
+        var activePaneNumber = session.ActivePaneNumber is >= 1 and <= 4
+            ? session.ActivePaneNumber : 1;
+        if (activePaneNumber > PaneLayoutInfo.GetPaneCount(layout))
+            activePaneNumber = 1;
+
         var result = new WorkspaceSession
         {
-            Layout = Enum.IsDefined(session.Layout) ? session.Layout : PaneLayout.TwoColumns,
-            ActivePaneNumber = session.ActivePaneNumber is >= 1 and <= 4
-                ? session.ActivePaneNumber : 1,
+            Layout = layout,
+            ActivePaneNumber = activePaneNumber,
             IsDarkTheme = session.IsDarkTheme,
             WindowPlacement = SafeWindowPlacement(session.WindowPlacement),
             LastUpdateCheckUtc = SafeUtcTimestamp(session.LastUpdateCheckUtc),
             LatestKnownVersion = SafeVersionString(session.LatestKnownVersion),
-            PinnedFolders = PinnedFolderService.NormalizeList(session.PinnedFolders).ToList()
+            PinnedFolders = PinnedFolderService.NormalizeList(session.PinnedFolders).ToList(),
+            LayoutRatios = NormalizeLayoutRatios(session.LayoutRatios),
+            Panes = NormalizePanes(session.Panes),
+            Profiles = WorkspaceProfileService.NormalizeList(session.Profiles, NormalizeProfile).ToList()
         };
 
-        foreach (var (layout, ratios) in session.LayoutRatios ?? [])
+        return result;
+    }
+
+    public static WorkspaceProfile NormalizeProfile(WorkspaceProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        var layout = Enum.IsDefined(profile.Layout) ? profile.Layout : PaneLayout.TwoColumns;
+        var activePaneNumber = profile.ActivePaneNumber is >= 1 and <= 4
+            ? profile.ActivePaneNumber : 1;
+        if (activePaneNumber > PaneLayoutInfo.GetPaneCount(layout))
+            activePaneNumber = 1;
+
+        return new WorkspaceProfile
+        {
+            Name = WorkspaceProfileService.NormalizeName(profile.Name) ?? "",
+            Layout = layout,
+            ActivePaneNumber = activePaneNumber,
+            LayoutRatios = NormalizeLayoutRatios(profile.LayoutRatios),
+            Panes = NormalizePanes(profile.Panes)
+        };
+    }
+
+    private static Dictionary<PaneLayout, PaneSplitRatios> NormalizeLayoutRatios(
+        Dictionary<PaneLayout, PaneSplitRatios>? source)
+    {
+        var result = new Dictionary<PaneLayout, PaneSplitRatios>();
+        foreach (var (layout, ratios) in source ?? [])
         {
             if (!Enum.IsDefined(layout) || ratios is null)
                 continue;
 
-            result.LayoutRatios[layout] = new PaneSplitRatios
+            result[layout] = new PaneSplitRatios
             {
                 FirstColumn = SafeRatio(ratios.FirstColumn),
                 FirstRow = SafeRatio(ratios.FirstRow)
             };
         }
+        return result;
+    }
 
-        foreach (var pane in (session.Panes ?? []).Take(4))
+    private static List<PaneSession> NormalizePanes(List<PaneSession>? source)
+    {
+        var result = new List<PaneSession>();
+        foreach (var pane in (source ?? []).Take(4))
         {
             var paths = (pane?.TabPaths ?? []).Take(MaxTabsPerPane)
                 .Select(SafePath).ToList();
             if (paths.Count == 0)
                 paths.Add(ExplorerLocations.ThisPc);
 
-            result.Panes.Add(new PaneSession
+            result.Add(new PaneSession
             {
                 TabPaths = paths,
                 ActiveTabIndex = Math.Clamp(pane?.ActiveTabIndex ?? 0, 0, paths.Count - 1),
@@ -117,15 +156,14 @@ public sealed class WorkspaceSessionStore
             });
         }
 
-        while (result.Panes.Count < 4)
-            result.Panes.Add(new PaneSession
+        while (result.Count < 4)
+        {
+            result.Add(new PaneSession
             {
                 TabPaths = [ExplorerLocations.ThisPc],
                 TabStates = [new TabViewState()]
             });
-
-        if (result.ActivePaneNumber > PaneLayoutInfo.GetPaneCount(result.Layout))
-            result.ActivePaneNumber = 1;
+        }
 
         return result;
     }
@@ -178,7 +216,8 @@ public sealed class WorkspaceSessionStore
         ShowHidden = state?.ShowHidden ?? false,
         SortColumn = state?.SortColumn is { } column && SortColumns.Contains(column)
             ? column : null,
-        SortDescending = state?.SortDescending ?? false
+        SortDescending = state?.SortDescending ?? false,
+        IsLocked = state?.IsLocked ?? false
     };
 
     private static string SafePath(string? path)

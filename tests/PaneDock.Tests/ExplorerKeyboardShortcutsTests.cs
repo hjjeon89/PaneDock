@@ -50,6 +50,8 @@ public sealed class ExplorerKeyboardShortcutsTests
         Check(Key.NumPad9, ModifierKeys.Control, ExplorerShortcutAction.OpenBookmarkSlot);
         Check(Key.M, ModifierKeys.Control, ExplorerShortcutAction.MirrorPathToOtherPane);
         Check(Key.F8, ModifierKeys.None, ExplorerShortcutAction.ToggleFolderCompare);
+        Check(Key.P, ModifierKeys.Alt, ExplorerShortcutAction.TogglePreview);
+        Check(Key.P, ModifierKeys.Alt, ExplorerShortcutAction.None, editingText: true);
         Check(Key.C, ModifierKeys.Control | ModifierKeys.Shift,
             ExplorerShortcutAction.CopyPath);
         Check(Key.C, ModifierKeys.Control | ModifierKeys.Shift,

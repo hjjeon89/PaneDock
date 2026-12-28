@@ -14,6 +14,16 @@ public sealed class WorkspaceSession
     public DateTime? LastUpdateCheckUtc { get; set; }
     public string? LatestKnownVersion { get; set; }
     public List<string> PinnedFolders { get; set; } = [];
+    public List<WorkspaceProfile> Profiles { get; set; } = [];
+    public List<PaneSession> Panes { get; set; } = [];
+}
+
+public sealed class WorkspaceProfile
+{
+    public string Name { get; set; } = "";
+    public PaneLayout Layout { get; set; } = PaneLayout.TwoColumns;
+    public int ActivePaneNumber { get; set; } = 1;
+    public Dictionary<PaneLayout, PaneSplitRatios> LayoutRatios { get; set; } = [];
     public List<PaneSession> Panes { get; set; } = [];
 }
 
@@ -46,4 +56,5 @@ public sealed class TabViewState
     public bool ShowHidden { get; set; }
     public string? SortColumn { get; set; }
     public bool SortDescending { get; set; }
+    public bool IsLocked { get; set; }
 }

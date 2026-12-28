@@ -153,7 +153,7 @@ public partial class ExplorerPane
             || SamePath(node.FolderPath, tab.Path))
             return;
 
-        await NavigateAsync(tab, node.FolderPath, addHistory: true);
+        await NavigateOrOpenUnlockedTabAsync(tab, node.FolderPath, addHistory: true);
         if (ReferenceEquals(tab, SelectedTab) && tab.Error is not null)
             await SyncFolderTreeAsync();
     }

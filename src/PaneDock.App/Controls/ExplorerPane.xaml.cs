@@ -41,6 +41,7 @@ public partial class ExplorerPane : UserControl
     public event Action<int>? OpenBookmarkSlotRequested;
     public event EventHandler? MirrorPathRequested;
     public event EventHandler? ToggleCompareRequested;
+    public event EventHandler? TogglePreviewRequested;
     public event Action<ExplorerPane, int>? MoveTabRequested;
     public string CurrentPath => SelectedTab?.Path ?? ExplorerLocations.ThisPc;
     public IReadOnlyList<ExplorerEntry> CurrentEntries =>
@@ -65,10 +66,42 @@ public partial class ExplorerPane : UserControl
             .Where(item => !item.IsDirectory && !item.IsDrive)
             .Select(item => item.FullPath).ToArray();
 
+    public ExplorerEntry? GetPreviewTargetEntry() =>
+        Files.SelectedItems.Count >= 1 ? Files.SelectedItem as ExplorerEntry : null;
+
     public void NavigateTo(string path)
     {
         if (SelectedTab is { } tab)
-            _ = NavigateAsync(tab, path, addHistory: true);
+            _ = NavigateOrOpenUnlockedTabAsync(tab, path, addHistory: true);
+    }
+
+    public void LoadSession(PaneSession saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        _filterTimer.Stop();
+        _changingTab = true;
+        try
+        {
+            _displayedTab = null;
+            foreach (var existing in _tabs)
+                existing.Dispose();
+            _tabs.Clear();
+            Tabs.Items.Clear();
+
+            var paths = saved.TabPaths is { Count: > 0 } ? saved.TabPaths : [ExplorerLocations.ThisPc];
+            for (var i = 0; i < paths.Count; i++)
+                AddTab(paths[i], restoreFallback: true, saved.TabStates?.ElementAtOrDefault(i), activate: false);
+
+            Tabs.SelectedIndex = Math.Clamp(saved.ActiveTabIndex, 0, Math.Max(0, _tabs.Count - 1));
+        }
+        finally
+        {
+            _changingTab = false;
+        }
+
+        if (SelectedTab is { } selected)
+            ShowTab(selected);
+        UpdateTabFavoriteIndicators();
     }
 
     public void OpenInNewTab(string path, bool activate = true) =>
@@ -167,7 +200,8 @@ public partial class ExplorerPane : UserControl
         FilterVisible = tab.FilterVisible,
         ShowHidden = tab.ShowHidden,
         SortColumn = tab.SortColumn,
-        SortDescending = tab.SortDescending
+        SortDescending = tab.SortDescending,
+        IsLocked = tab.IsLocked
     };
 
     public void SetActive(bool active)
@@ -237,12 +271,21 @@ public partial class ExplorerPane : UserControl
             tab.ShowHidden = state.ShowHidden;
             tab.SortColumn = state.SortColumn ?? nameof(ExplorerEntry.Name);
             tab.SortDescending = state.SortDescending;
+            tab.IsLocked = state.IsLocked;
         }
         ApplyTabSort(tab);
         var targetIndex = insertIndex.HasValue
             ? Math.Clamp(insertIndex.Value, 0, _tabs.Count)
             : _tabs.Count;
         _tabs.Insert(targetIndex, tab);
+        var lockIcon = new TextBlock
+        {
+            Text = "🔒",
+            FontSize = 10,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 3, 0),
+            Visibility = Visibility.Collapsed
+        };
         var star = new TextBlock
         {
             Text = "★",
@@ -268,11 +311,14 @@ public partial class ExplorerPane : UserControl
         };
         close.Click += CloseTab_Click;
         var header = new StackPanel { Orientation = Orientation.Horizontal };
+        header.Children.Add(lockIcon);
         header.Children.Add(star);
         header.Children.Add(label);
         header.Children.Add(close);
+        tab.HeaderLock = lockIcon;
         tab.HeaderStar = star;
         tab.HeaderLabel = label;
+        tab.HeaderCloseButton = close;
         _changingTab = true;
         var tabItem = new TabItem { Header = header, Tag = tab, AllowDrop = true };
         tab.TabItem = tabItem;
@@ -286,6 +332,9 @@ public partial class ExplorerPane : UserControl
             AddTab(string.IsNullOrEmpty(tab.Path) ? tab.RequestedPath : tab.Path,
                 restoreFallback: true, CaptureTabState(tab));
         context.Items.Add(duplicate);
+        var toggleLock = new MenuItem { Header = "🔒 탭 잠금" };
+        toggleLock.Click += (_, _) => ToggleTabLock(tab);
+        context.Items.Add(toggleLock);
         var reopenClosed = new MenuItem { Header = "닫은 탭 다시 열기", InputGestureText = "Ctrl+Shift+T" };
         reopenClosed.Click += (_, _) => ReopenClosedTab();
         context.Items.Add(reopenClosed);
@@ -314,6 +363,7 @@ public partial class ExplorerPane : UserControl
         context.Items.Add(toggleFavorite);
         tabItem.ContextMenuOpening += (_, _) =>
         {
+            toggleLock.Header = tab.IsLocked ? "🔓 탭 잠금 해제" : "🔒 탭 잠금";
             reopenClosed.IsEnabled = _closedTabs.Count > 0;
             var effectivePath = string.IsNullOrEmpty(tab.Path) ? tab.RequestedPath : tab.Path;
             var canPin = PinnedFolderService.CanPin(effectivePath);
@@ -342,6 +392,11 @@ public partial class ExplorerPane : UserControl
 
     private void CloseTab(ExplorerTab tab, bool recordHistory = true)
     {
+        if (tab.IsLocked && recordHistory)
+        {
+            ShowFileFeedback("잠긴 탭은 닫을 수 없습니다. 탭 우클릭에서 잠금을 해제하세요.");
+            return;
+        }
         if (_tabs.Count <= 1)
             return;
         var index = _tabs.IndexOf(tab);
@@ -665,16 +720,35 @@ public partial class ExplorerPane : UserControl
         SessionChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    private void ToggleTabLock(ExplorerTab tab)
+    {
+        tab.IsLocked = !tab.IsLocked;
+        UpdateTabFavoriteIndicator(tab);
+        ShowFileFeedback(tab.IsLocked ? "탭이 잠겼습니다." : "탭 잠금이 해제되었습니다.");
+        SessionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private Task NavigateOrOpenUnlockedTabAsync(
+        ExplorerTab tab, string path, bool addHistory, int? historyIndex = null)
+    {
+        if (tab.IsLocked && !string.IsNullOrEmpty(tab.Path) && !SamePath(tab.Path, path))
+        {
+            AddTab(path, activate: true);
+            return Task.CompletedTask;
+        }
+        return NavigateAsync(tab, path, addHistory, historyIndex);
+    }
+
     private void Drives_Click(object sender, RoutedEventArgs e)
     {
         if (SelectedTab is { } tab && !ExplorerLocations.IsThisPc(tab.Path))
-            _ = NavigateAsync(tab, ExplorerLocations.ThisPc, addHistory: true);
+            _ = NavigateOrOpenUnlockedTabAsync(tab, ExplorerLocations.ThisPc, addHistory: true);
     }
 
     private void Desktop_Click(object sender, RoutedEventArgs e)
     {
         if (SelectedTab is { } tab)
-            _ = NavigateAsync(tab,
+            _ = NavigateOrOpenUnlockedTabAsync(tab,
                 Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
                 addHistory: true);
     }
@@ -695,7 +769,7 @@ public partial class ExplorerPane : UserControl
             OpenAddressShell(tab, Address.Text);
             return;
         }
-        _ = NavigateAsync(tab, Address.Text, addHistory: true);
+        _ = NavigateOrOpenUnlockedTabAsync(tab, Address.Text, addHistory: true);
     }
 
     private void OpenAddressShell(ExplorerTab tab, string commandText)
@@ -816,7 +890,7 @@ public partial class ExplorerPane : UserControl
             button.Click += (_, _) =>
             {
                 if (SelectedTab is { } selected && !SamePath(selected.Path, location))
-                    _ = NavigateAsync(selected, location, addHistory: true);
+                    _ = NavigateOrOpenUnlockedTabAsync(selected, location, addHistory: true);
                 else
                     BeginAddressEdit();
             };
@@ -855,9 +929,9 @@ public partial class ExplorerPane : UserControl
             return;
         var parent = Directory.GetParent(tab.Path);
         if (parent is not null)
-            _ = NavigateAsync(tab, parent.FullName, addHistory: true);
+            _ = NavigateOrOpenUnlockedTabAsync(tab, parent.FullName, addHistory: true);
         else
-            _ = NavigateAsync(tab, ExplorerLocations.ThisPc, addHistory: true);
+            _ = NavigateOrOpenUnlockedTabAsync(tab, ExplorerLocations.ThisPc, addHistory: true);
     }
 
     private void Back_Click(object sender, RoutedEventArgs e)
@@ -865,7 +939,7 @@ public partial class ExplorerPane : UserControl
         if (SelectedTab is not { HistoryIndex: > 0 } tab)
             return;
         var index = tab.HistoryIndex - 1;
-        _ = NavigateAsync(tab, tab.History[index], addHistory: false, historyIndex: index);
+        _ = NavigateOrOpenUnlockedTabAsync(tab, tab.History[index], addHistory: false, historyIndex: index);
     }
 
     private void Forward_Click(object sender, RoutedEventArgs e)
@@ -873,7 +947,7 @@ public partial class ExplorerPane : UserControl
         if (SelectedTab is not { } tab || tab.HistoryIndex >= tab.History.Count - 1)
             return;
         var index = tab.HistoryIndex + 1;
-        _ = NavigateAsync(tab, tab.History[index], addHistory: false, historyIndex: index);
+        _ = NavigateOrOpenUnlockedTabAsync(tab, tab.History[index], addHistory: false, historyIndex: index);
     }
 
     private void Files_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -891,7 +965,7 @@ public partial class ExplorerPane : UserControl
 
         if (entry.IsDirectory)
         {
-            _ = NavigateAsync(tab, entry.FullPath, addHistory: true);
+            _ = NavigateOrOpenUnlockedTabAsync(tab, entry.FullPath, addHistory: true);
             return;
         }
 
@@ -1073,6 +1147,9 @@ public partial class ExplorerPane : UserControl
             case ExplorerShortcutAction.ToggleFolderCompare:
                 ToggleCompareRequested?.Invoke(this, EventArgs.Empty);
                 break;
+            case ExplorerShortcutAction.TogglePreview:
+                TogglePreviewRequested?.Invoke(this, EventArgs.Empty);
+                break;
         }
         return true;
     }
@@ -1147,12 +1224,18 @@ public partial class ExplorerPane : UserControl
     {
         var effectivePath = string.IsNullOrEmpty(tab.Path) ? tab.RequestedPath : tab.Path;
         var isPinned = PinnedFolderService.IsPinned(_pinnedFolders, effectivePath);
+        tab.HeaderLock.Visibility = tab.IsLocked ? Visibility.Visible : Visibility.Collapsed;
+        tab.HeaderCloseButton.Visibility = tab.IsLocked ? Visibility.Collapsed : Visibility.Visible;
         tab.HeaderStar.Visibility = isPinned ? Visibility.Visible : Visibility.Collapsed;
-        tab.TabItem.ToolTip = ExplorerLocations.IsThisPc(effectivePath)
+
+        var baseTip = ExplorerLocations.IsThisPc(effectivePath)
             ? "내 PC"
             : isPinned
                 ? $"{effectivePath}\n★ 즐겨찾기 폴더"
                 : effectivePath;
+        tab.TabItem.ToolTip = tab.IsLocked
+            ? baseTip + "\n🔒 잠긴 탭 (닫기 방지 · 이동 시 새 탭으로 열림)"
+            : baseTip;
     }
 
     private sealed class ExplorerTab
@@ -1162,14 +1245,17 @@ public partial class ExplorerPane : UserControl
         public BatchObservableCollection<ExplorerEntry> Items { get; } = [];
         public ICollectionView View { get; }
         public List<ExplorerEntry> SelectedEntries { get; } = [];
+        public TextBlock HeaderLock { get; set; } = null!;
         public TextBlock HeaderStar { get; set; } = null!;
         public TextBlock HeaderLabel { get; set; } = null!;
+        public Button HeaderCloseButton { get; set; } = null!;
         public TabItem TabItem { get; set; } = null!;
         public string FilterText { get; set; } = "";
         public bool FilterVisible { get; set; }
         public bool ShowHidden { get; set; }
         public string SortColumn { get; set; } = nameof(ExplorerEntry.Name);
         public bool SortDescending { get; set; }
+        public bool IsLocked { get; set; }
         public bool IsLoading { get; set; }
         public bool IsCheckingPath { get; set; }
         public string? Error { get; set; }

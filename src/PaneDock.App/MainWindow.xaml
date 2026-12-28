@@ -125,6 +125,10 @@
                 <Button Tag="ThreeLeft" Content="▥  3L" ToolTip="왼쪽 1개, 오른쪽 상하 2개" Click="Layout_Click"/>
                 <Button Tag="ThreeTop" Content="▤  3T" ToolTip="위쪽 1개, 아래쪽 좌우 2개" Click="Layout_Click"/>
                 <Button Tag="FourGrid" Content="▦  4" ToolTip="2×2 4분할" Click="Layout_Click"/>
+                <Button x:Name="ProfilesButton" Content="⊞ 프리셋 ▾" Padding="8,4" Margin="8,2,2,2"
+                        ToolTip="작업공간 프리셋 저장 및 전환 (레이아웃·분할 비율·탭 구성)"
+                        AutomationProperties.Name="작업공간 프리셋"
+                        Click="Profiles_Click"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <StackPanel.Resources>
@@ -172,16 +176,100 @@
                               AutomationProperties.Name="차이 항목만 표시"
                               Checked="CompareDiffOnly_Changed"
                               Unchecked="CompareDiffOnly_Changed"/>
+                <Button x:Name="CompareCopyDiffButton" Content="차이 복사 ▾"
+                        Visibility="Collapsed" Padding="8,4" Margin="0,0,4,0"
+                        ToolTip="비교 중인 두 패널의 유일·최신 항목을 반대쪽 패널로 복사"
+                        AutomationProperties.Name="비교 차이 항목 복사"
+                        Click="CompareCopyDiff_Click"/>
                 <Button x:Name="GitMenuButton" Content="⑂ Git ▾" Padding="8,4" Margin="0,0,4,0"
                         IsEnabled="False"
                         ToolTip="현재 폴더가 Git 저장소일 때 Git 작업을 실행합니다"
                         AutomationProperties.Name="Git 메뉴"
                         Click="GitMenu_Click"/>
+                <ToggleButton x:Name="PreviewToggleButton" Content="👁 미리보기"
+                              Style="{StaticResource ToolbarToggleStyle}"
+                              Margin="0,0,4,0"
+                              ToolTip="선택한 텍스트·코드·이미지 파일 빠른 미리보기 (Alt+P)"
+                              AutomationProperties.Name="파일 미리보기"
+                              Checked="PreviewToggle_Changed"
+                              Unchecked="PreviewToggle_Changed"/>
                 <Button Content="일괄 변경" Padding="9,4" ToolTip="선택 파일의 이름/확장자 일괄 변경과 미리보기"
                         Click="BatchRename_Click"/>
             </StackPanel>
         </DockPanel>
-        <Grid Grid.Row="2" x:Name="PaneHost" Margin="0,4,0,8"/>
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition x:Name="PreviewSplitterColumn" Width="0"/>
+                <ColumnDefinition x:Name="PreviewColumn" Width="0"/>
+            </Grid.ColumnDefinitions>
+            <Grid Grid.Column="0" x:Name="PaneHost" Margin="0,4,0,8"/>
+            <GridSplitter Grid.Column="1" x:Name="PreviewSplitter"
+                          Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                          Background="Transparent" ResizeDirection="Columns"
+                          Visibility="Collapsed"/>
+            <Border Grid.Column="2" x:Name="PreviewSurface" Visibility="Collapsed"
+                    MinWidth="240" MaxWidth="680" Margin="0,4,0,8"
+                    Background="{DynamicResource PanelBackground}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    CornerRadius="8" Padding="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="×"
+                                Width="24" Height="24" MinHeight="0" Padding="0"
+                                ToolTip="미리보기 닫기 (Alt+P)"
+                                AutomationProperties.Name="미리보기 닫기"
+                                Click="PreviewClose_Click"/>
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock x:Name="PreviewTitle" Text="파일 미리보기"
+                                       FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimary}"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="PreviewMeta" Text="파일을 선택하면 내용을 표시합니다."
+                                       FontSize="11" Margin="0,2,0,0"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid Grid.Row="1">
+                        <TextBox x:Name="PreviewTextBox" Visibility="Collapsed"
+                                 IsReadOnly="True" AcceptsReturn="True"
+                                 TextWrapping="NoWrap"
+                                 FontFamily="Consolas" FontSize="12"
+                                 HorizontalScrollBarVisibility="Auto"
+                                 VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top"
+                                 Background="{DynamicResource CardBackground}"
+                                 Foreground="{DynamicResource TextPrimary}"
+                                 BorderBrush="{DynamicResource BorderBrush}"
+                                 BorderThickness="1" Padding="8"/>
+                        <ScrollViewer x:Name="PreviewImageHost" Visibility="Collapsed"
+                                      HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Auto"
+                                      Background="{DynamicResource CardBackground}">
+                            <Image x:Name="PreviewImage" Stretch="Uniform" StretchDirection="DownOnly"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Margin="6"/>
+                        </ScrollViewer>
+                        <TextBlock x:Name="PreviewMessage"
+                                   Text="텍스트·코드·이미지 파일을 선택하면 내용을 미리 볼 수 있습니다."
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   TextWrapping="Wrap" TextAlignment="Center"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Margin="16"/>
+                    </Grid>
+                    <TextBlock Grid.Row="2" x:Name="PreviewFooter" Visibility="Collapsed"
+                               Margin="0,8,0,0" FontSize="11"
+                               Foreground="{DynamicResource TextSecondary}"
+                               TextWrapping="Wrap"/>
+                </Grid>
+            </Border>
+        </Grid>
         <Grid Grid.Row="3" VerticalAlignment="Center">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
@@ -286,6 +374,104 @@
                PlacementTarget="{Binding ElementName=GlobalSearchBox}"
                Opened="SearchPopup_Opened" Closed="SearchPopup_Closed">
             <local:SearchPanel x:Name="SearchPanel"/>
+        </Popup>
+        <Popup x:Name="ProfilesPopup" Placement="Bottom" StaysOpen="False"
+               AllowsTransparency="True" VerticalOffset="6"
+               PlacementTarget="{Binding ElementName=ProfilesButton}">
+            <Border Width="420" Padding="14" CornerRadius="9"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    Background="{DynamicResource CardBackground}"
+                    PreviewKeyDown="ProfilesPopup_PreviewKeyDown">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Content="×"
+                                Width="28" Height="28" MinHeight="0" Padding="0"
+                                ToolTip="프리셋 닫기 (Esc)"
+                                AutomationProperties.Name="프리셋 닫기"
+                                Click="ProfilesClose_Click"/>
+                        <StackPanel>
+                            <TextBlock Text="⊞ 작업공간 프리셋" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimary}"/>
+                            <TextBlock Text="현재 패널 배치·분할 비율·탭 구성을 저장하고 전환합니다 (최대 12개)"
+                                       FontSize="11" Margin="0,2,0,0"
+                                       Foreground="{DynamicResource TextSecondary}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid Grid.Row="1" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="ProfileNameBox" Grid.Column="0" Height="30"
+                                 VerticalContentAlignment="Center"
+                                 ToolTip="새 프리셋 이름 입력 후 Enter 또는 저장"
+                                 KeyDown="ProfileNameBox_KeyDown"/>
+                        <Button Grid.Column="1" Content="현재 배치 저장" Padding="10,4"
+                                Margin="6,0,0,0" Click="ProfileSave_Click"/>
+                    </Grid>
+                    <ScrollViewer Grid.Row="2" MaxHeight="320"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock x:Name="ProfilesEmptyText"
+                                       Text="저장된 작업공간 프리셋이 없습니다. 위 입력란에 이름을 적어 현재 패널 배치를 저장하세요."
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       TextWrapping="Wrap" Padding="6,10"/>
+                            <ItemsControl x:Name="ProfilesList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,0,4,6" Padding="8,6" CornerRadius="6"
+                                                Background="{DynamicResource PanelBackground}"
+                                                BorderBrush="{DynamicResource BorderBrush}"
+                                                BorderThickness="1">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Button Grid.Column="0" Tag="{Binding Name}"
+                                                        Background="Transparent" BorderThickness="0"
+                                                        Padding="2,1" MinHeight="0"
+                                                        HorizontalContentAlignment="Left"
+                                                        ToolTip="클릭하여 이 프리셋으로 작업공간 전환"
+                                                        Click="ProfileApply_Click">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}"
+                                                                   FontSize="12" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextPrimary}"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding Summary}"
+                                                                   FontSize="11"
+                                                                   Foreground="{DynamicResource TextSecondary}"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                </Button>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                            VerticalAlignment="Center" Margin="6,0,0,0">
+                                                    <Button Content="갱신" Tag="{Binding Name}"
+                                                            MinHeight="0" Padding="7,3" Margin="0,0,4,0"
+                                                            FontSize="11"
+                                                            ToolTip="현재 작업공간 구성으로 이 프리셋 덮어쓰기"
+                                                            Click="ProfileOverwrite_Click"/>
+                                                    <Button Content="×" Tag="{Binding Name}"
+                                                            Width="24" Height="24" MinHeight="0" Padding="0"
+                                                            ToolTip="프리셋 삭제"
+                                                            Click="ProfileDelete_Click"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
         </Popup>
         <Popup x:Name="GitMenuPopup" Placement="Bottom" StaysOpen="False"
                AllowsTransparency="True" VerticalOffset="6"

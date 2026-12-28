@@ -149,4 +149,26 @@ public static class FolderComparisonService
         var second = GetMirrorTargetPaneNumber(first, layout);
         return (first, second);
     }
+
+    public static IReadOnlyList<ExplorerEntry> GetSyncCopyTargets(
+        IReadOnlyList<ExplorerEntry> sourceEntries,
+        IReadOnlyDictionary<string, FolderCompareEntryStatus> sourceDifferences)
+    {
+        ArgumentNullException.ThrowIfNull(sourceEntries);
+        ArgumentNullException.ThrowIfNull(sourceDifferences);
+
+        var targets = new List<ExplorerEntry>();
+        foreach (var entry in sourceEntries)
+        {
+            if (entry.IsDrive || string.IsNullOrEmpty(entry.Name))
+                continue;
+
+            if (sourceDifferences.TryGetValue(entry.Name, out var status)
+                && status.Kind is CompareDifferenceKind.OnlyHere or CompareDifferenceKind.Newer)
+            {
+                targets.Add(entry);
+            }
+        }
+        return targets;
+    }
 }

@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using PaneDock.App.Controls;
@@ -45,6 +46,10 @@ public partial class MainWindow : Window
     private DateTime? _lastUpdateCheckUtc;
     private string? _latestKnownVersion;
     private IReadOnlyList<string> _pinnedFolders = [];
+    private IReadOnlyList<WorkspaceProfile> _profiles = [];
+    private CancellationTokenSource? _previewCancellation;
+    private int _previewGeneration;
+    private string? _lastPreviewPath;
     private ExplorerPane? _compareFirstPane;
     private ExplorerPane? _compareSecondPane;
     private bool _compareDifferencesOnly;
@@ -80,6 +85,12 @@ public partial class MainWindow : Window
         if (e.Key == Key.Escape && GitMenuPopup.IsOpen)
         {
             GitMenuPopup.IsOpen = false;
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape && ProfilesPopup.IsOpen)
+        {
+            ProfilesPopup.IsOpen = false;
             e.Handled = true;
             return;
         }
@@ -123,6 +134,7 @@ public partial class MainWindow : Window
         _lastUpdateCheckUtc = session?.LastUpdateCheckUtc;
         _latestKnownVersion = session?.LatestKnownVersion;
         _pinnedFolders = session?.PinnedFolders ?? [];
+        _profiles = session?.Profiles ?? [];
         if (UpdateCheckService.TryParseVersion(_latestKnownVersion, out var knownVersion))
             ApplyUpdateIndicator(knownVersion);
         if (session is not null)
@@ -243,6 +255,7 @@ public partial class MainWindow : Window
             pane.OpenBookmarkSlotRequested += slot => OpenBookmarkSlot(pane, slot);
             pane.MirrorPathRequested += (_, _) => MirrorActivePanePath(pane);
             pane.ToggleCompareRequested += (_, _) => ToggleFolderCompare(pane);
+            pane.TogglePreviewRequested += (_, _) => TogglePreviewPane();
             pane.GitStatusChanged += (_, _) =>
             {
                 if (ReferenceEquals(_activePane, pane))
@@ -287,6 +300,7 @@ public partial class MainWindow : Window
         var activePaneNumber = session?.ActivePaneNumber ?? 1;
         SetActivePane(_panes[Math.Clamp(activePaneNumber - 1, 0, _panes.Length - 1)]);
         RefreshBookmarksUi();
+        RefreshProfilesUi();
         _initializing = false;
         LocationChanged += (_, _) => ScheduleSessionSave();
         SizeChanged += (_, _) =>
@@ -316,6 +330,8 @@ public partial class MainWindow : Window
             _driveCheckTimer.Stop();
             _folderAnalysisGeneration++;
             _folderAnalysisCancellation?.Cancel();
+            _previewGeneration++;
+            _previewCancellation?.Cancel();
             _sessionSaveTimer.Stop();
             SaveSession();
         };
@@ -333,6 +349,7 @@ public partial class MainWindow : Window
         ShortcutHelpPopup.IsOpen = false;
         BookmarksPopup.IsOpen = false;
         GitMenuPopup.IsOpen = false;
+        ProfilesPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
 
@@ -368,6 +385,7 @@ public partial class MainWindow : Window
         ShortcutHelpPopup.IsOpen = false;
         BookmarksPopup.IsOpen = false;
         GitMenuPopup.IsOpen = false;
+        ProfilesPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
 
@@ -456,6 +474,7 @@ public partial class MainWindow : Window
         FolderBreakdownPopup.IsOpen = false;
         BookmarksPopup.IsOpen = false;
         GitMenuPopup.IsOpen = false;
+        ProfilesPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
         ShortcutHelpScroll.ScrollToTop();
@@ -503,6 +522,7 @@ public partial class MainWindow : Window
         FolderBreakdownPopup.IsOpen = false;
         ShortcutHelpPopup.IsOpen = false;
         GitMenuPopup.IsOpen = false;
+        ProfilesPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
         RefreshBookmarksUi();
@@ -661,7 +681,194 @@ public partial class MainWindow : Window
         UpdatePinButtonState();
         UpdateGitMenuButtonState();
         UpdateFolderSummarySelection();
+        UpdatePreviewSelection();
         ScheduleSessionSave();
+    }
+
+    private sealed record WorkspaceProfileViewItem(string Name, string Summary);
+
+    private void Profiles_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProfilesPopup.IsOpen)
+        {
+            ProfilesPopup.IsOpen = false;
+            return;
+        }
+
+        FolderBreakdownPopup.IsOpen = false;
+        ShortcutHelpPopup.IsOpen = false;
+        BookmarksPopup.IsOpen = false;
+        GitMenuPopup.IsOpen = false;
+        if (!SearchPanel.IsDeletionRunning)
+            SearchPopup.IsOpen = false;
+
+        RefreshProfilesUi();
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (!_closing)
+            {
+                ProfilesPopup.IsOpen = true;
+                ProfileNameBox.Focus();
+            }
+        }, DispatcherPriority.Background);
+    }
+
+    private void ProfilesClose_Click(object sender, RoutedEventArgs e) =>
+        ProfilesPopup.IsOpen = false;
+
+    private void ProfilesPopup_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            ProfilesPopup.IsOpen = false;
+            e.Handled = true;
+        }
+    }
+
+    private void ProfileNameBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            SaveProfileFromInput();
+        }
+    }
+
+    private void ProfileSave_Click(object sender, RoutedEventArgs e) =>
+        SaveProfileFromInput();
+
+    private void SaveProfileFromInput()
+    {
+        var name = WorkspaceProfileService.NormalizeName(ProfileNameBox.Text);
+        if (name is null)
+        {
+            UpdateActivityText("프리셋 이름을 입력하세요.");
+            ProfileNameBox.Focus();
+            return;
+        }
+
+        var profile = CaptureCurrentProfile(name);
+        _profiles = WorkspaceProfileService.SaveOrUpdate(_profiles, profile, out var saved);
+        if (!saved)
+        {
+            UpdateActivityText($"프리셋은 최대 {WorkspaceProfileService.MaxProfiles}개까지 저장할 수 있습니다.");
+            return;
+        }
+
+        ProfileNameBox.Text = "";
+        RefreshProfilesUi();
+        ScheduleSessionSave();
+        UpdateActivityText($"작업공간 프리셋 저장: {name}");
+    }
+
+    private void ProfileApply_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string name })
+            return;
+
+        var profile = _profiles.FirstOrDefault(p =>
+            string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (profile is null)
+            return;
+
+        ProfilesPopup.IsOpen = false;
+        ApplyWorkspaceProfile(profile);
+    }
+
+    private void ProfileOverwrite_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string name })
+            return;
+
+        var updated = CaptureCurrentProfile(name);
+        _profiles = WorkspaceProfileService.SaveOrUpdate(_profiles, updated, out var saved);
+        if (saved)
+        {
+            RefreshProfilesUi();
+            ScheduleSessionSave();
+            UpdateActivityText($"작업공간 프리셋 갱신: {name}");
+        }
+    }
+
+    private void ProfileDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string name })
+            return;
+
+        _profiles = WorkspaceProfileService.Delete(_profiles, name);
+        RefreshProfilesUi();
+        ScheduleSessionSave();
+        UpdateActivityText($"작업공간 프리셋 삭제: {name}");
+    }
+
+    private void RefreshProfilesUi()
+    {
+        ProfilesList.ItemsSource = _profiles
+            .Select(profile =>
+            {
+                var paneCount = PaneLayoutInfo.GetPaneCount(profile.Layout);
+                var tabCount = profile.Panes.Take(paneCount).Sum(p => p.TabPaths.Count);
+                return new WorkspaceProfileViewItem(
+                    profile.Name,
+                    $"{paneCount}개 패널 · 총 {tabCount}개 탭");
+            })
+            .ToArray();
+        ProfilesEmptyText.Visibility = _profiles.Count == 0
+            ? Visibility.Visible : Visibility.Collapsed;
+        ProfilesButton.Content = _profiles.Count > 0
+            ? $"⊞ 프리셋 ({_profiles.Count}) ▾"
+            : "⊞ 프리셋 ▾";
+    }
+
+    private WorkspaceProfile CaptureCurrentProfile(string name)
+    {
+        CaptureCurrentLayoutRatios();
+        return new WorkspaceProfile
+        {
+            Name = name,
+            Layout = _layout,
+            ActivePaneNumber = _activePane?.Number ?? 1,
+            LayoutRatios = _layoutRatios.ToDictionary(
+                pair => pair.Key,
+                pair => new PaneSplitRatios
+                {
+                    FirstColumn = pair.Value.FirstColumn,
+                    FirstRow = pair.Value.FirstRow
+                }),
+            Panes = _panes.Select(pane => pane.CaptureSession()).ToList()
+        };
+    }
+
+    private void ApplyWorkspaceProfile(WorkspaceProfile profile)
+    {
+        if (_compareFirstPane is not null)
+            StopFolderCompare();
+
+        _layoutRatios.Clear();
+        foreach (var (layout, ratio) in profile.LayoutRatios)
+        {
+            _layoutRatios[layout] = new PaneSplitRatios
+            {
+                FirstColumn = ratio.FirstColumn,
+                FirstRow = ratio.FirstRow
+            };
+        }
+
+        for (var i = 0; i < _panes.Length; i++)
+        {
+            var paneSession = profile.Panes.ElementAtOrDefault(i) ?? new PaneSession();
+            _panes[i].LoadSession(paneSession);
+        }
+
+        ApplyLayout(profile.Layout);
+        var visibleCount = PaneLayoutInfo.GetPaneCount(profile.Layout);
+        var targetPane = Math.Clamp(profile.ActivePaneNumber, 1, visibleCount);
+        SetActivePane(_panes[targetPane - 1]);
+        RefreshBookmarksUi();
+        UpdateGitMenuButtonState();
+        UpdatePreviewSelection(force: true);
+        ScheduleSessionSave();
+        UpdateActivityText($"작업공간 프리셋 적용: {profile.Name}");
     }
 
     private static string? ReadTortoiseGitProcPathFromRegistry()
@@ -745,6 +952,7 @@ public partial class MainWindow : Window
         FolderBreakdownPopup.IsOpen = false;
         ShortcutHelpPopup.IsOpen = false;
         BookmarksPopup.IsOpen = false;
+        ProfilesPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
 
@@ -1171,6 +1379,7 @@ public partial class MainWindow : Window
         _updatingCompareControls = true;
         CompareToggleButton.IsChecked = true;
         CompareDiffOnlyToggle.Visibility = Visibility.Visible;
+        CompareCopyDiffButton.Visibility = Visibility.Visible;
         _updatingCompareControls = false;
         UpdateFolderComparison();
     }
@@ -1187,8 +1396,104 @@ public partial class MainWindow : Window
         CompareToggleButton.IsChecked = false;
         CompareDiffOnlyToggle.IsChecked = false;
         CompareDiffOnlyToggle.Visibility = Visibility.Collapsed;
+        CompareCopyDiffButton.Visibility = Visibility.Collapsed;
         _updatingCompareControls = false;
         UpdateActivityText();
+    }
+
+    private void CompareCopyDiff_Click(object sender, RoutedEventArgs e)
+    {
+        if (_compareFirstPane is null || _compareSecondPane is null)
+            return;
+
+        var firstTargets = GetCompareSyncTargets(_compareFirstPane);
+        var secondTargets = GetCompareSyncTargets(_compareSecondPane);
+        var menu = new ContextMenu
+        {
+            PlacementTarget = CompareCopyDiffButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
+        };
+
+        var firstToSecond = new MenuItem
+        {
+            Header = $"패널 {_compareFirstPane.Number} → 패널 {_compareSecondPane.Number} ({firstTargets.Count:N0}개 유일·최신 복사)",
+            IsEnabled = firstTargets.Count > 0 && !ExplorerLocations.IsThisPc(_compareSecondPane.CurrentPath)
+        };
+        firstToSecond.Click += async (_, _) =>
+            await CopyCompareDifferencesAsync(_compareFirstPane, _compareSecondPane, firstTargets);
+
+        var secondToFirst = new MenuItem
+        {
+            Header = $"패널 {_compareSecondPane.Number} → 패널 {_compareFirstPane.Number} ({secondTargets.Count:N0}개 유일·최신 복사)",
+            IsEnabled = secondTargets.Count > 0 && !ExplorerLocations.IsThisPc(_compareFirstPane.CurrentPath)
+        };
+        secondToFirst.Click += async (_, _) =>
+            await CopyCompareDifferencesAsync(_compareSecondPane, _compareFirstPane, secondTargets);
+
+        menu.Items.Add(firstToSecond);
+        menu.Items.Add(secondToFirst);
+        menu.IsOpen = true;
+    }
+
+    private static IReadOnlyList<ExplorerEntry> GetCompareSyncTargets(ExplorerPane sourcePane)
+    {
+        var snapshot = sourcePane.CompareSnapshot;
+        if (snapshot is null)
+            return [];
+        return FolderComparisonService.GetSyncCopyTargets(sourcePane.CurrentEntries, snapshot.Entries);
+    }
+
+    private async Task CopyCompareDifferencesAsync(
+        ExplorerPane sourcePane,
+        ExplorerPane targetPane,
+        IReadOnlyList<ExplorerEntry> targets)
+    {
+        if (targets.Count == 0)
+            return;
+
+        var destination = targetPane.CurrentPath;
+        if (ExplorerLocations.IsThisPc(destination))
+        {
+            MessageBox.Show(this, "내 PC 화면에는 복사할 수 없습니다.", "폴더 비교 복사",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var paths = targets.Select(entry => entry.FullPath).ToArray();
+        var preflight = await Task.Run(() => FileTransferPreflight.Check(paths, destination));
+        if (!preflight.CanProceed)
+        {
+            MessageBox.Show(this, preflight.Error!, "폴더 비교 복사",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var diff = sourcePane.CompareSnapshot?.Entries;
+        var onlyCount = diff is null ? 0 : targets.Count(t =>
+            diff.TryGetValue(t.Name, out var s) && s.Kind == CompareDifferenceKind.OnlyHere);
+        var newerCount = targets.Count - onlyCount;
+        var prompt = $"패널 {sourcePane.Number}의 차이 항목 {targets.Count:N0}개를 패널 {targetPane.Number} 폴더로 복사하시겠습니까?\n"
+            + $"• 유일 항목: {onlyCount:N0}개 · 최신 파일: {newerCount:N0}개\n"
+            + $"• 대상 위치: {destination}"
+            + (preflight.Collisions.Count > 0
+                ? $"\n\n※ 대상 폴더에 같은 이름의 항목이 {preflight.Collisions.Count:N0}개 있어 Windows에서 덮어쓰기 여부를 확인합니다."
+                : "");
+
+        if (MessageBox.Show(this, prompt, "비교 차이 항목 복사",
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+
+        var result = await ShellFileOperation.RunDetailedAsync(
+            new WindowInteropHelper(this).Handle, FileCommand.Copy, destination, paths);
+        targetPane.RefreshLocations([destination]);
+        sourcePane.RefreshLocations([sourcePane.CurrentPath]);
+        UpdateFolderComparison();
+        UpdateActivityText(result.Describe(FileCommand.Copy));
+        if (result.Error is not null)
+        {
+            MessageBox.Show(this, result.Describe(FileCommand.Copy) + "\n\n" + result.Error,
+                "폴더 비교 복사 오류", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void UpdateFolderComparison()
@@ -1224,6 +1529,7 @@ public partial class MainWindow : Window
         SelectedItemsSummary.Text = files + folders == 0
             ? "선택 항목 없음"
             : $"선택: 파일 {files:N0} · 폴더 {folders:N0}";
+        UpdatePreviewSelection();
 
         var selected = _activePane.GetFoldersForAnalysis()
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -1320,6 +1626,7 @@ public partial class MainWindow : Window
         if (SearchPanel.IsDeletionRunning) return;
         BookmarksPopup.IsOpen = false;
         GitMenuPopup.IsOpen = false;
+        ProfilesPopup.IsOpen = false;
         SearchPopup.IsOpen = false;
         if (FolderBreakdownPopup.IsOpen)
         {
@@ -1424,6 +1731,7 @@ public partial class MainWindow : Window
         SearchPanel.PrepareOpen(pane.CurrentPath, GlobalSearchBox.Text);
         BookmarksPopup.IsOpen = false;
         GitMenuPopup.IsOpen = false;
+        ProfilesPopup.IsOpen = false;
         FolderBreakdownPopup.IsOpen = false;
         ResizeSearchPopup();
         SearchPopup.IsOpen = true;
@@ -1543,6 +1851,7 @@ public partial class MainWindow : Window
                 LastUpdateCheckUtc = _lastUpdateCheckUtc,
                 LatestKnownVersion = _latestKnownVersion,
                 PinnedFolders = _pinnedFolders.ToList(),
+                Profiles = _profiles.ToList(),
                 Panes = _panes.Select(pane => pane.CaptureSession()).ToList()
             });
         }
@@ -1774,5 +2083,151 @@ public partial class MainWindow : Window
                 (Brush)FindResource("TextPrimary");
         }
         ScheduleSessionSave();
+    }
+
+    private void TogglePreviewPane() =>
+        PreviewToggleButton.IsChecked = PreviewToggleButton.IsChecked != true;
+
+    private void PreviewClose_Click(object sender, RoutedEventArgs e) =>
+        PreviewToggleButton.IsChecked = false;
+
+    private void PreviewToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_panes is null)
+            return;
+
+        var open = PreviewToggleButton.IsChecked == true;
+        PreviewSplitterColumn.Width = open ? new GridLength(6) : new GridLength(0);
+        PreviewColumn.Width = open ? new GridLength(360) : new GridLength(0);
+        PreviewSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        PreviewSurface.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+
+        if (open)
+            UpdatePreviewSelection(force: true);
+        else
+        {
+            _previewGeneration++;
+            _previewCancellation?.Cancel();
+            _lastPreviewPath = null;
+            PreviewImage.Source = null;
+            PreviewTextBox.Text = "";
+        }
+    }
+
+    private async void UpdatePreviewSelection(bool force = false)
+    {
+        if (_closing || PreviewToggleButton.IsChecked != true || _activePane is null)
+            return;
+
+        var entry = _activePane.GetPreviewTargetEntry();
+        if (entry is null)
+        {
+            _lastPreviewPath = null;
+            _previewGeneration++;
+            _previewCancellation?.Cancel();
+            ShowPreviewMessage("파일 미리보기", "선택 항목 없음", "파일을 선택하면 내용을 미리 볼 수 있습니다.");
+            return;
+        }
+
+        if (entry.IsDirectory || entry.IsDrive)
+        {
+            _lastPreviewPath = null;
+            _previewGeneration++;
+            _previewCancellation?.Cancel();
+            ShowPreviewMessage(entry.Name, entry.Kind, "폴더와 드라이브는 빠른 미리보기를 지원하지 않습니다.");
+            return;
+        }
+
+        if (!force && string.Equals(_lastPreviewPath, entry.FullPath, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _lastPreviewPath = entry.FullPath;
+        var generation = ++_previewGeneration;
+        _previewCancellation?.Cancel();
+        _previewCancellation?.Dispose();
+        var cts = new CancellationTokenSource();
+        _previewCancellation = cts;
+
+        ShowPreviewMessage(entry.Name, $"{entry.DisplaySize} · 불러오는 중…", "미리보기를 읽고 있습니다…");
+
+        try
+        {
+            var preview = await FilePreviewService.LoadPreviewAsync(entry.FullPath, cts.Token);
+            if (_closing || generation != _previewGeneration || cts.Token.IsCancellationRequested)
+                return;
+
+            var meta = preview.FileSize > 0
+                ? $"{entry.DisplaySize} · {preview.ModifiedAt:yyyy-MM-dd HH:mm}"
+                : entry.Kind;
+            PreviewTitle.Text = preview.FileName;
+            PreviewMeta.Text = meta;
+            PreviewTitle.ToolTip = preview.FilePath;
+
+            if (preview.Kind == FilePreviewKind.Text)
+            {
+                PreviewImage.Source = null;
+                PreviewImageHost.Visibility = Visibility.Collapsed;
+                PreviewMessage.Visibility = Visibility.Collapsed;
+                PreviewTextBox.Text = preview.TextContent ?? "";
+                PreviewTextBox.Visibility = Visibility.Visible;
+                PreviewFooter.Text = preview.IsTruncated
+                    ? $"※ 대용량 파일이므로 앞 {FilePreviewService.MaxTextPreviewBytes / 1024:N0} KB만 표시합니다."
+                    : "";
+                PreviewFooter.Visibility = preview.IsTruncated ? Visibility.Visible : Visibility.Collapsed;
+                return;
+            }
+
+            if (preview.Kind == FilePreviewKind.Image)
+            {
+                var bitmap = await Task.Run(() =>
+                {
+                    cts.Token.ThrowIfCancellationRequested();
+                    var img = new BitmapImage();
+                    img.BeginInit();
+                    img.CacheOption = BitmapCacheOption.OnLoad;
+                    img.DecodePixelWidth = 1200;
+                    img.UriSource = new Uri(preview.FilePath);
+                    img.EndInit();
+                    img.Freeze();
+                    return img;
+                }, cts.Token);
+
+                if (_closing || generation != _previewGeneration || cts.Token.IsCancellationRequested)
+                    return;
+
+                PreviewTextBox.Visibility = Visibility.Collapsed;
+                PreviewTextBox.Text = "";
+                PreviewMessage.Visibility = Visibility.Collapsed;
+                PreviewFooter.Visibility = Visibility.Collapsed;
+                PreviewImage.Source = bitmap;
+                PreviewImageHost.Visibility = Visibility.Visible;
+                return;
+            }
+
+            ShowPreviewMessage(preview.FileName, meta, preview.Message ?? "미리보기를 표시할 수 없습니다.");
+        }
+        catch (OperationCanceledException)
+        {
+            // Selection changed before load completed.
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                   or NotSupportedException or ArgumentException)
+        {
+            if (!_closing && generation == _previewGeneration)
+                ShowPreviewMessage(entry.Name, entry.Kind, $"미리보기 실패: {ex.Message}");
+        }
+    }
+
+    private void ShowPreviewMessage(string title, string meta, string message)
+    {
+        PreviewTitle.Text = title;
+        PreviewMeta.Text = meta;
+        PreviewTextBox.Visibility = Visibility.Collapsed;
+        PreviewTextBox.Text = "";
+        PreviewImage.Source = null;
+        PreviewImageHost.Visibility = Visibility.Collapsed;
+        PreviewFooter.Visibility = Visibility.Collapsed;
+        PreviewMessage.Text = message;
+        PreviewMessage.Visibility = Visibility.Visible;
     }
 }

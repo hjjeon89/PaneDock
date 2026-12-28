@@ -18,9 +18,10 @@ internal static class UpdateHistoryCatalog
     internal static IReadOnlyList<BuiltInReleaseEntry> Entries { get; } =
     [
         new(new Version(1, 4, 0), "2026-12-28",
-            "• 즐겨찾기에 등록된 폴더 탭 머리글에 ★ 표시 및 탭 우클릭 메뉴에서 즐겨찾기 추가/해제 지원\n" +
+            "• 즐겨찾기에 등록된 폴더 탭 머리글에 ★ 표시 및 탭 우클릭 즐겨찾기 추가/해제, 탭 잠금(🔒)·닫은 탭 복원(Ctrl+Shift+T) 추가\n" +
             "• Git 저장소 폴더에서 상단 '⑂ Git ▾' 메뉴 및 패널 브랜치 배지 클릭으로 Commit, Push, Pull, Fetch, Revert, Clean up, Switch/Checkout, Stash 등 실행 지원 (TortoiseGit 우선 / Git CLI 폴백)\n" +
-            "• 주소창 빈 공간/현재 폴더 한 번 클릭으로 바로 경로 편집, 주소창 cmd/wt/pwsh/powershell 터미널 실행, 닫은 탭 복원(Ctrl+Shift+T), 파일 목록 전체 경로 복사(Ctrl+Shift+C) 추가"),
+            "• 주소창 한 번 클릭 바로 편집 및 cmd/wt/pwsh/powershell 실행, 파일 목록 전체 경로 복사(Ctrl+Shift+C)\n" +
+            "• 작업공간 프리셋(⊞ 프리셋 ▾) 저장/전환, 폴더 비교 차이 항목 복사(차이 복사 ▾), 선택 파일 빠른 미리보기(👁 미리보기 · Alt+P) 추가"),
         new(new Version(1, 3, 1), "2026-12-18",
             "• Windows 탐색기에서 복사(Ctrl+C) 또는 잘라내기(Ctrl+X)한 파일을 PaneDock에 붙여넣기(Ctrl+V)할 때 실패하던 클립보드 비트마스크 처리 오류 수정"),
         new(new Version(1, 3, 0), "2026-12-18",

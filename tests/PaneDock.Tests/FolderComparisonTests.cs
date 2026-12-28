@@ -99,4 +99,31 @@ public sealed class FolderComparisonTests
         Assert.IsNull(badgeSame);
         Assert.IsNull(badgeDrive);
     }
+
+    [TestMethod]
+    public void SyncCopyTargetsIncludeOnlyHereAndNewerExcludingOlderSizeAndDrives()
+    {
+        var now = new DateTime(2026, 12, 28, 12, 0, 0);
+        var entries = new[]
+        {
+            new ExplorerEntry(@"C:\Src\only.txt", "only.txt", ".txt", 10, now, false),
+            new ExplorerEntry(@"C:\Src\newer.txt", "newer.txt", ".txt", 20, now, false),
+            new ExplorerEntry(@"C:\Src\older.txt", "older.txt", ".txt", 20, now, false),
+            new ExplorerEntry(@"C:\Src\size.txt", "size.txt", ".txt", 20, now, false),
+            new ExplorerEntry(@"C:\Src\mismatch", "mismatch", "", 0, now, true),
+            new ExplorerEntry(@"C:\", "C:\\", "", 0, now, true, IsDrive: true)
+        };
+        var diffs = new Dictionary<string, FolderCompareEntryStatus>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["only.txt"] = new(CompareDifferenceKind.OnlyHere, "only"),
+            ["newer.txt"] = new(CompareDifferenceKind.Newer, "newer"),
+            ["older.txt"] = new(CompareDifferenceKind.Older, "older"),
+            ["size.txt"] = new(CompareDifferenceKind.SizeDifferent, "size"),
+            ["mismatch"] = new(CompareDifferenceKind.TypeMismatch, "type"),
+            ["C:\\"] = new(CompareDifferenceKind.OnlyHere, "drive")
+        };
+
+        var targets = FolderComparisonService.GetSyncCopyTargets(entries, diffs);
+        CollectionAssert.AreEqual(new[] { "only.txt", "newer.txt" }, targets.Select(t => t.Name).ToArray());
+    }
 }
