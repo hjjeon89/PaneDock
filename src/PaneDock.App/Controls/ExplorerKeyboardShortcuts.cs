@@ -14,6 +14,7 @@ internal enum ExplorerShortcutAction
     GlobalSearch,
     NewTab,
     CloseTab,
+    ReopenClosedTab,
     NextTab,
     PreviousTab,
     FocusNextArea,
@@ -25,6 +26,7 @@ internal enum ExplorerShortcutAction
     Rename,
     Cut,
     Copy,
+    CopyPath,
     Delete,
     DeletePermanently,
     Properties,
@@ -71,6 +73,8 @@ internal static class ExplorerKeyboardShortcuts
             return (modifiers, key) switch
             {
                 (ModifierKeys.Control, Key.T) => ExplorerShortcutAction.NewTab,
+                (ModifierKeys.Control | ModifierKeys.Shift, Key.T) =>
+                    ExplorerShortcutAction.ReopenClosedTab,
                 (ModifierKeys.Control, Key.W) => ExplorerShortcutAction.CloseTab,
                 (ModifierKeys.Control, Key.Tab) or (ModifierKeys.Control, Key.Next) =>
                     ExplorerShortcutAction.NextTab,
@@ -95,6 +99,8 @@ internal static class ExplorerKeyboardShortcuts
             (ModifierKeys.Control, Key.E) or (ModifierKeys.None, Key.F3) =>
                 ExplorerShortcutAction.GlobalSearch,
             (ModifierKeys.Control, Key.T) => ExplorerShortcutAction.NewTab,
+            (ModifierKeys.Control | ModifierKeys.Shift, Key.T) =>
+                ExplorerShortcutAction.ReopenClosedTab,
             (ModifierKeys.Control, Key.W) => ExplorerShortcutAction.CloseTab,
             (ModifierKeys.Control, Key.Tab) or (ModifierKeys.Control, Key.Next) =>
                 ExplorerShortcutAction.NextTab,
@@ -107,6 +113,8 @@ internal static class ExplorerKeyboardShortcuts
             (ModifierKeys.Control | ModifierKeys.Alt, Key.N) =>
                 ExplorerShortcutAction.NewFile,
             (ModifierKeys.Control, Key.V) => ExplorerShortcutAction.Paste,
+            (ModifierKeys.Control | ModifierKeys.Shift, Key.C) =>
+                ExplorerShortcutAction.CopyPath,
             (ModifierKeys.Control, Key.B) => ExplorerShortcutAction.ToggleBookmark,
             (ModifierKeys.Control | ModifierKeys.Shift, Key.B) =>
                 ExplorerShortcutAction.OpenBookmarks,

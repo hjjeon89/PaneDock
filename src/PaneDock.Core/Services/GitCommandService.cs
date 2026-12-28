@@ -21,6 +21,9 @@ public static class GitCommandService
         new(GitActionKind.Fetch, "Fetch (패치)", "원격 저장소 최신 정보 가져오기"),
         new(GitActionKind.Revert, "Revert (변경 되돌리기)", "작업 중인 파일의 로컬 변경 사항 취소", IsDestructive: true, StartsGroup: true),
         new(GitActionKind.CleanUp, "Clean up (미추적 정리)", "추적되지 않은 파일·폴더 정리", IsDestructive: true),
+        new(GitActionKind.SwitchBranch, "Switch / Checkout (브랜치 전환)", "다른 브랜치로 전환하거나 새 브랜치 생성", StartsGroup: true),
+        new(GitActionKind.StashSave, "Stash Save (임시 저장)", "현재 변경 사항을 Stash에 임시 저장"),
+        new(GitActionKind.StashPop, "Stash Pop (임시 저장 복원)", "저장된 Stash를 작업 트리에 복원"),
         new(GitActionKind.Log, "Show Log (커밋 로그)", "커밋 이력 보기", StartsGroup: true),
         new(GitActionKind.StatusDiff, "Diff / Status (변경 확인)", "수정된 파일 목록과 변경 내용 확인"),
         new(GitActionKind.Sync, "Sync (동기화)", "원격 저장소와 동기화 상태 확인·실행")
@@ -146,6 +149,9 @@ public static class GitCommandService
         GitActionKind.Fetch => "fetch",
         GitActionKind.Revert => "revert",
         GitActionKind.CleanUp => "cleanup",
+        GitActionKind.SwitchBranch => "switch",
+        GitActionKind.StashSave => "stashsave",
+        GitActionKind.StashPop => "stashpop",
         GitActionKind.Log => "log",
         GitActionKind.StatusDiff => "repostatus",
         GitActionKind.Sync => "sync",
@@ -155,7 +161,8 @@ public static class GitCommandService
     public static string ResolveTargetPath(GitActionKind action, string currentDirectory, string repositoryRoot)
     {
         var normalizedRoot = NormalizeDirectoryPath(repositoryRoot);
-        if (action is GitActionKind.Push or GitActionKind.Pull or GitActionKind.Fetch or GitActionKind.Sync)
+        if (action is GitActionKind.Push or GitActionKind.Pull or GitActionKind.Fetch
+            or GitActionKind.Sync or GitActionKind.SwitchBranch or GitActionKind.StashSave or GitActionKind.StashPop)
             return normalizedRoot;
 
         if (string.IsNullOrWhiteSpace(currentDirectory) || ExplorerLocations.IsThisPc(currentDirectory))
@@ -264,6 +271,43 @@ public static class GitCommandService
             }
         }
         return items;
+    }
+
+    public static IReadOnlyList<string> ParseBranchNames(string stdout)
+    {
+        if (string.IsNullOrWhiteSpace(stdout))
+            return [];
+
+        var branches = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rawLine in stdout.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var name = rawLine.Trim();
+            if (name.Length > 0 && seen.Add(name))
+                branches.Add(name);
+        }
+        return branches;
+    }
+
+    public static IReadOnlyList<GitStashEntry> ParseStashList(string stdout)
+    {
+        if (string.IsNullOrWhiteSpace(stdout))
+            return [];
+
+        var entries = new List<GitStashEntry>();
+        foreach (var rawLine in stdout.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = rawLine.Trim();
+            var colon = line.IndexOf(':');
+            if (colon <= 0)
+                continue;
+
+            var reference = line[..colon].Trim();
+            var summary = line[(colon + 1)..].Trim();
+            if (reference.Length > 0)
+                entries.Add(new GitStashEntry(reference, summary));
+        }
+        return entries;
     }
 
     public static IReadOnlyList<string> GetSimpleCliArguments(GitActionKind action) => action switch
@@ -511,6 +555,80 @@ public static class GitCommandService
             string.Join(Environment.NewLine, errors),
             commitResult.TimedOut,
             commitResult.Canceled);
+    }
+
+    public static async Task<IReadOnlyList<string>> GetLocalBranchesAsync(
+        string gitCliPath,
+        string repositoryRoot,
+        CancellationToken cancellationToken)
+    {
+        var result = await RunGitCliAsync(
+            gitCliPath,
+            NormalizeDirectoryPath(repositoryRoot),
+            ["branch", "--format=%(refname:short)"],
+            cancellationToken);
+        return result.Succeeded ? ParseBranchNames(result.StandardOutput) : [];
+    }
+
+    public static Task<GitCliExecutionResult> SwitchBranchAsync(
+        string gitCliPath,
+        string repositoryRoot,
+        string branchName,
+        bool createNew,
+        CancellationToken cancellationToken)
+    {
+        var trimmed = branchName?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return Task.FromResult(new GitCliExecutionResult(false, -1, "git switch", "", "브랜치 이름을 입력하세요."));
+
+        IReadOnlyList<string> args = createNew
+            ? ["switch", "-c", trimmed]
+            : ["switch", trimmed];
+        return RunGitCliAsync(gitCliPath, NormalizeDirectoryPath(repositoryRoot), args, cancellationToken);
+    }
+
+    public static Task<GitCliExecutionResult> StashSaveAsync(
+        string gitCliPath,
+        string repositoryRoot,
+        string? message,
+        bool includeUntracked,
+        CancellationToken cancellationToken)
+    {
+        var args = new List<string> { "stash", "push" };
+        if (includeUntracked)
+            args.Add("-u");
+        var trimmed = message?.Trim();
+        if (!string.IsNullOrWhiteSpace(trimmed))
+        {
+            args.Add("-m");
+            args.Add(trimmed);
+        }
+        return RunGitCliAsync(gitCliPath, NormalizeDirectoryPath(repositoryRoot), args, cancellationToken);
+    }
+
+    public static async Task<IReadOnlyList<GitStashEntry>> GetStashListAsync(
+        string gitCliPath,
+        string repositoryRoot,
+        CancellationToken cancellationToken)
+    {
+        var result = await RunGitCliAsync(
+            gitCliPath,
+            NormalizeDirectoryPath(repositoryRoot),
+            ["stash", "list"],
+            cancellationToken);
+        return result.Succeeded ? ParseStashList(result.StandardOutput) : [];
+    }
+
+    public static Task<GitCliExecutionResult> StashPopAsync(
+        string gitCliPath,
+        string repositoryRoot,
+        string? stashReference,
+        CancellationToken cancellationToken)
+    {
+        var args = new List<string> { "stash", "pop" };
+        if (!string.IsNullOrWhiteSpace(stashReference))
+            args.Add(stashReference.Trim());
+        return RunGitCliAsync(gitCliPath, NormalizeDirectoryPath(repositoryRoot), args, cancellationToken);
     }
 
     private static string ResolveCleanUpDirectory(string repositoryRoot, string? scopeDirectory)

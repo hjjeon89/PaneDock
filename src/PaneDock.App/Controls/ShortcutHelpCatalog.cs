@@ -33,6 +33,7 @@ internal static class ShortcutHelpCatalog
             new("Enter", "선택 파일 열기 / 폴더 진입", ExplorerShortcutAction.Open),
             new("Ctrl+A", "전체 선택", ExplorerShortcutAction.SelectAll),
             new("Ctrl+C", "복사", ExplorerShortcutAction.Copy),
+            new("Ctrl+Shift+C", "선택 항목(또는 현재 폴더) 전체 경로 복사", ExplorerShortcutAction.CopyPath),
             new("Ctrl+X", "잘라내기", ExplorerShortcutAction.Cut),
             new("Ctrl+V", "붙여넣기", ExplorerShortcutAction.Paste),
             new("F2", "이름 변경", ExplorerShortcutAction.Rename),
@@ -46,6 +47,7 @@ internal static class ShortcutHelpCatalog
         new("탭 관리",
         [
             new("Ctrl+T", "새 탭", ExplorerShortcutAction.NewTab),
+            new("Ctrl+Shift+T", "최근 닫은 탭 복원", ExplorerShortcutAction.ReopenClosedTab),
             new("Ctrl+W", "현재 탭 닫기", ExplorerShortcutAction.CloseTab),
             new("Ctrl+Tab / Ctrl+PageDown", "다음 탭", ExplorerShortcutAction.NextTab),
             new("Ctrl+Shift+Tab / Ctrl+PageUp", "이전 탭", ExplorerShortcutAction.PreviousTab)

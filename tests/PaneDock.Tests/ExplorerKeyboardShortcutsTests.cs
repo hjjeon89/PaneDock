@@ -28,6 +28,8 @@ public sealed class ExplorerKeyboardShortcutsTests
     public void TabShortcutsAndFolderCreationWorkWithoutFileListFocus()
     {
         Check(Key.T, ModifierKeys.Control, ExplorerShortcutAction.NewTab);
+        Check(Key.T, ModifierKeys.Control | ModifierKeys.Shift,
+            ExplorerShortcutAction.ReopenClosedTab);
         Check(Key.W, ModifierKeys.Control, ExplorerShortcutAction.CloseTab);
         Check(Key.Tab, ModifierKeys.Control, ExplorerShortcutAction.NextTab);
         Check(Key.Tab, ModifierKeys.Control | ModifierKeys.Shift,
@@ -48,6 +50,10 @@ public sealed class ExplorerKeyboardShortcutsTests
         Check(Key.NumPad9, ModifierKeys.Control, ExplorerShortcutAction.OpenBookmarkSlot);
         Check(Key.M, ModifierKeys.Control, ExplorerShortcutAction.MirrorPathToOtherPane);
         Check(Key.F8, ModifierKeys.None, ExplorerShortcutAction.ToggleFolderCompare);
+        Check(Key.C, ModifierKeys.Control | ModifierKeys.Shift,
+            ExplorerShortcutAction.CopyPath);
+        Check(Key.C, ModifierKeys.Control | ModifierKeys.Shift,
+            ExplorerShortcutAction.CopyPath, fileFocused: true);
     }
 
     [TestMethod]
@@ -105,6 +111,8 @@ public sealed class ExplorerKeyboardShortcutsTests
     {
         Check(Key.T, ModifierKeys.Control, ExplorerShortcutAction.NewTab,
             editingText: true);
+        Check(Key.T, ModifierKeys.Control | ModifierKeys.Shift,
+            ExplorerShortcutAction.ReopenClosedTab, editingText: true);
         Check(Key.W, ModifierKeys.Control, ExplorerShortcutAction.CloseTab,
             editingText: true);
         Check(Key.Tab, ModifierKeys.Control, ExplorerShortcutAction.NextTab,

@@ -321,6 +321,227 @@ internal static class GitCliDialogs
         return dialog.ShowDialog() == true ? includeIgnoredCheck.IsChecked == true : null;
     }
 
+    public static async Task<(string BranchName, bool CreateNew)?> ShowSwitchBranchDialogAsync(
+        Window owner,
+        string gitCliPath,
+        string repoRoot,
+        string currentBranch)
+    {
+        var dialog = CreateDialogWindow(owner, "Git Switch / Checkout (브랜치 전환)", 500, 420, minHeight: 320);
+        var root = new Grid { Margin = new Thickness(16) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var header = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+        header.Children.Add(CreatePrimaryText($"저장소: {repoRoot}  (현재: ⑂ {currentBranch})", 13, FontWeights.SemiBold));
+        header.Children.Add(CreateSecondaryText("전환할 로컬 브랜치를 선택하거나 새 브랜치 이름을 입력하세요.", 11, new Thickness(0, 3, 0, 0)));
+        Grid.SetRow(header, 0);
+        root.Children.Add(header);
+
+        var branchList = new ListBox
+        {
+            Margin = new Thickness(0, 0, 0, 10),
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 12
+        };
+        branchList.SetResourceReference(Control.BackgroundProperty, "PanelBackground");
+        branchList.SetResourceReference(Control.ForegroundProperty, "TextPrimary");
+        branchList.SetResourceReference(Control.BorderBrushProperty, "BorderBrush");
+        Grid.SetRow(branchList, 1);
+        root.Children.Add(branchList);
+
+        var createNewCheck = new CheckBox
+        {
+            Content = "새 브랜치 생성 후 전환 (-c)",
+            IsChecked = false,
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+        createNewCheck.SetResourceReference(Control.ForegroundProperty, "TextPrimary");
+        Grid.SetRow(createNewCheck, 2);
+        root.Children.Add(createNewCheck);
+
+        var branchInput = new TextBox
+        {
+            Padding = new Thickness(8, 6, 8, 6),
+            FontSize = 12,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        Grid.SetRow(branchInput, 3);
+        root.Children.Add(branchInput);
+
+        var footer = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        var switchButton = new Button { Content = "브랜치 전환", MinWidth = 96, IsEnabled = false };
+        switchButton.SetResourceReference(Control.BorderBrushProperty, "AccentBrush");
+        var cancelButton = new Button { Content = "취소", MinWidth = 76, IsCancel = true, Margin = new Thickness(6, 2, 0, 2) };
+        footer.Children.Add(switchButton);
+        footer.Children.Add(cancelButton);
+        Grid.SetRow(footer, 4);
+        root.Children.Add(footer);
+
+        dialog.Content = root;
+
+        using var cts = new CancellationTokenSource();
+        dialog.Closed += (_, _) => cts.Cancel();
+        dialog.Loaded += async (_, _) =>
+        {
+            var branches = await GitCommandService.GetLocalBranchesAsync(gitCliPath, repoRoot, cts.Token);
+            if (!dialog.IsLoaded)
+                return;
+            foreach (var b in branches)
+                branchList.Items.Add(b);
+            branchInput.Focus();
+        };
+
+        branchList.SelectionChanged += (_, _) =>
+        {
+            if (branchList.SelectedItem is string selected)
+                branchInput.Text = selected;
+        };
+        branchList.MouseDoubleClick += (_, _) =>
+        {
+            if (!string.IsNullOrWhiteSpace(branchInput.Text))
+                dialog.DialogResult = true;
+        };
+        branchInput.TextChanged += (_, _) =>
+            switchButton.IsEnabled = !string.IsNullOrWhiteSpace(branchInput.Text);
+        branchInput.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter && !string.IsNullOrWhiteSpace(branchInput.Text))
+            {
+                e.Handled = true;
+                dialog.DialogResult = true;
+            }
+        };
+        switchButton.Click += (_, _) =>
+        {
+            if (!string.IsNullOrWhiteSpace(branchInput.Text))
+                dialog.DialogResult = true;
+        };
+
+        return dialog.ShowDialog() == true
+            ? (branchInput.Text.Trim(), createNewCheck.IsChecked == true)
+            : null;
+    }
+
+    public static (string? Message, bool IncludeUntracked)? ShowStashSaveDialog(
+        Window owner,
+        string repoRoot,
+        string branch)
+    {
+        var dialog = CreateDialogWindow(owner, "Git Stash Save (임시 저장)", 480, 250, minHeight: 220);
+        var root = new Grid { Margin = new Thickness(16) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var header = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+        header.Children.Add(CreatePrimaryText($"저장소: {repoRoot}  (⑂ {branch})", 13, FontWeights.SemiBold));
+        header.Children.Add(CreateSecondaryText("현재 작업 트리의 변경 사항을 Stash에 임시 저장합니다.", 11, new Thickness(0, 3, 0, 0)));
+        Grid.SetRow(header, 0);
+        root.Children.Add(header);
+
+        var msgPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+        msgPanel.Children.Add(CreateSecondaryText("Stash 설명 메시지 (선택 사항)", 11, new Thickness(0, 0, 0, 4)));
+        var messageBox = new TextBox { Padding = new Thickness(8, 6, 8, 6), FontSize = 12 };
+        msgPanel.Children.Add(messageBox);
+        Grid.SetRow(msgPanel, 1);
+        root.Children.Add(msgPanel);
+
+        var includeUntrackedCheck = new CheckBox
+        {
+            Content = "추적되지 않은 파일도 포함 (-u)",
+            IsChecked = true,
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+        includeUntrackedCheck.SetResourceReference(Control.ForegroundProperty, "TextPrimary");
+        Grid.SetRow(includeUntrackedCheck, 2);
+        root.Children.Add(includeUntrackedCheck);
+
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var saveButton = new Button { Content = "임시 저장", MinWidth = 90, IsDefault = true };
+        saveButton.SetResourceReference(Control.BorderBrushProperty, "AccentBrush");
+        var cancelButton = new Button { Content = "취소", MinWidth = 76, IsCancel = true, Margin = new Thickness(6, 2, 0, 2) };
+        saveButton.Click += (_, _) => dialog.DialogResult = true;
+        footer.Children.Add(saveButton);
+        footer.Children.Add(cancelButton);
+        Grid.SetRow(footer, 3);
+        root.Children.Add(footer);
+
+        dialog.Content = root;
+        dialog.Loaded += (_, _) => messageBox.Focus();
+
+        return dialog.ShowDialog() == true
+            ? (string.IsNullOrWhiteSpace(messageBox.Text) ? null : messageBox.Text.Trim(),
+                includeUntrackedCheck.IsChecked == true)
+            : null;
+    }
+
+    public static GitStashEntry? ShowStashPopDialog(
+        Window owner,
+        string repoRoot,
+        IReadOnlyList<GitStashEntry> stashes)
+    {
+        var dialog = CreateDialogWindow(owner, "Git Stash Pop (임시 저장 복원)", 560, 380, minHeight: 280);
+        var root = new Grid { Margin = new Thickness(16) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var header = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+        header.Children.Add(CreatePrimaryText($"저장소: {repoRoot}", 13, FontWeights.SemiBold));
+        header.Children.Add(CreateSecondaryText("작업 트리에 복원하고 목록에서 제거할 Stash를 선택하세요.", 11, new Thickness(0, 3, 0, 0)));
+        Grid.SetRow(header, 0);
+        root.Children.Add(header);
+
+        var listBox = new ListBox
+        {
+            Margin = new Thickness(0, 0, 0, 12),
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 12
+        };
+        listBox.SetResourceReference(Control.BackgroundProperty, "PanelBackground");
+        listBox.SetResourceReference(Control.ForegroundProperty, "TextPrimary");
+        listBox.SetResourceReference(Control.BorderBrushProperty, "BorderBrush");
+        foreach (var entry in stashes)
+            listBox.Items.Add($"{entry.Reference}: {entry.Summary}");
+        if (listBox.Items.Count > 0)
+            listBox.SelectedIndex = 0;
+        Grid.SetRow(listBox, 1);
+        root.Children.Add(listBox);
+
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var popButton = new Button { Content = "Stash Pop 실행", MinWidth = 112, IsDefault = true };
+        popButton.SetResourceReference(Control.BorderBrushProperty, "AccentBrush");
+        var cancelButton = new Button { Content = "취소", MinWidth = 76, IsCancel = true, Margin = new Thickness(6, 2, 0, 2) };
+        popButton.Click += (_, _) =>
+        {
+            if (listBox.SelectedIndex >= 0)
+                dialog.DialogResult = true;
+        };
+        listBox.MouseDoubleClick += (_, _) =>
+        {
+            if (listBox.SelectedIndex >= 0)
+                dialog.DialogResult = true;
+        };
+        footer.Children.Add(popButton);
+        footer.Children.Add(cancelButton);
+        Grid.SetRow(footer, 2);
+        root.Children.Add(footer);
+
+        dialog.Content = root;
+        return dialog.ShowDialog() == true && listBox.SelectedIndex >= 0 && listBox.SelectedIndex < stashes.Count
+            ? stashes[listBox.SelectedIndex]
+            : null;
+    }
+
     public static async Task<GitCliExecutionResult?> RunWithOutputWindowAsync(
         Window owner,
         string title,

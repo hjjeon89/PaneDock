@@ -15,6 +15,9 @@ public enum GitActionKind
     Fetch,
     Revert,
     CleanUp,
+    SwitchBranch,
+    StashSave,
+    StashPop,
     Log,
     StatusDiff,
     Sync
@@ -48,6 +51,10 @@ public sealed record GitRevertCandidate(
     string RelativePath,
     string StatusCode,
     bool IsNewlyAdded);
+
+public sealed record GitStashEntry(
+    string Reference,
+    string Summary);
 
 public sealed record GitCliExecutionResult(
     bool Succeeded,

@@ -61,6 +61,9 @@ public sealed class GitCommandTests
         CollectionAssert.Contains(kinds, GitActionKind.Fetch);
         CollectionAssert.Contains(kinds, GitActionKind.Revert);
         CollectionAssert.Contains(kinds, GitActionKind.CleanUp);
+        CollectionAssert.Contains(kinds, GitActionKind.SwitchBranch);
+        CollectionAssert.Contains(kinds, GitActionKind.StashSave);
+        CollectionAssert.Contains(kinds, GitActionKind.StashPop);
         CollectionAssert.Contains(kinds, GitActionKind.Log);
         CollectionAssert.Contains(kinds, GitActionKind.StatusDiff);
         CollectionAssert.Contains(kinds, GitActionKind.Sync);
@@ -71,6 +74,9 @@ public sealed class GitCommandTests
         Assert.AreEqual("fetch", GitCommandService.GetTortoiseGitCommandName(GitActionKind.Fetch));
         Assert.AreEqual("revert", GitCommandService.GetTortoiseGitCommandName(GitActionKind.Revert));
         Assert.AreEqual("cleanup", GitCommandService.GetTortoiseGitCommandName(GitActionKind.CleanUp));
+        Assert.AreEqual("switch", GitCommandService.GetTortoiseGitCommandName(GitActionKind.SwitchBranch));
+        Assert.AreEqual("stashsave", GitCommandService.GetTortoiseGitCommandName(GitActionKind.StashSave));
+        Assert.AreEqual("stashpop", GitCommandService.GetTortoiseGitCommandName(GitActionKind.StashPop));
         Assert.AreEqual("log", GitCommandService.GetTortoiseGitCommandName(GitActionKind.Log));
         Assert.AreEqual("repostatus", GitCommandService.GetTortoiseGitCommandName(GitActionKind.StatusDiff));
         Assert.AreEqual("sync", GitCommandService.GetTortoiseGitCommandName(GitActionKind.Sync));
@@ -111,6 +117,15 @@ public sealed class GitCommandTests
             """;
         var cleanItems = GitCommandService.ParseCleanDryRunOutput(cleanStdout);
         CollectionAssert.AreEqual(new[] { "temp.log", "build/output/" }, cleanItems.ToArray());
+
+        var branches = GitCommandService.ParseBranchNames("main\nfeature/v1.4\nmain\n");
+        CollectionAssert.AreEqual(new[] { "main", "feature/v1.4" }, branches.ToArray());
+
+        var stashes = GitCommandService.ParseStashList(
+            "stash@{0}: WIP on main: abc1234 work\nstash@{1}: On dev: def5678 test\n");
+        Assert.AreEqual(2, stashes.Count);
+        Assert.AreEqual("stash@{0}", stashes[0].Reference);
+        Assert.AreEqual("WIP on main: abc1234 work", stashes[0].Summary);
     }
 
     [TestMethod]
@@ -161,6 +176,30 @@ public sealed class GitCommandTests
                 env.GitCliPath, root, null, includeIgnored: false, CancellationToken.None);
             Assert.IsTrue(cleanResult.Succeeded, cleanResult.GetCombinedOutput());
             Assert.IsFalse(File.Exists(untrackedFile));
+
+            // Switch -c to a new branch, stash a change, list stashes, and pop it back.
+            var switchResult = await GitCommandService.SwitchBranchAsync(
+                env.GitCliPath, root, "feature/test-branch", createNew: true, CancellationToken.None);
+            Assert.IsTrue(switchResult.Succeeded, switchResult.GetCombinedOutput());
+            var localBranches = await GitCommandService.GetLocalBranchesAsync(
+                env.GitCliPath, root, CancellationToken.None);
+            CollectionAssert.Contains(localBranches.ToArray(), "feature/test-branch");
+
+            File.WriteAllText(trackedFile, "v3-stashed");
+            var stashSave = await GitCommandService.StashSaveAsync(
+                env.GitCliPath, root, "save-msg", includeUntracked: false, CancellationToken.None);
+            Assert.IsTrue(stashSave.Succeeded, stashSave.GetCombinedOutput());
+            Assert.AreEqual("v1", File.ReadAllText(trackedFile));
+
+            var stashList = await GitCommandService.GetStashListAsync(
+                env.GitCliPath, root, CancellationToken.None);
+            Assert.AreEqual(1, stashList.Count);
+            StringAssert.Contains(stashList[0].Summary, "save-msg");
+
+            var stashPop = await GitCommandService.StashPopAsync(
+                env.GitCliPath, root, stashList[0].Reference, CancellationToken.None);
+            Assert.IsTrue(stashPop.Succeeded, stashPop.GetCombinedOutput());
+            Assert.AreEqual("v3-stashed", File.ReadAllText(trackedFile));
         }
         finally
         {

@@ -907,6 +907,43 @@ public partial class MainWindow : Window
                     ct => GitCommandService.ExecuteCleanUpAsync(gitCliPath, repoRoot, scope, includeIgnored.Value, ct));
                 break;
             }
+            case GitActionKind.SwitchBranch:
+            {
+                var switchInput = await GitCliDialogs.ShowSwitchBranchDialogAsync(this, gitCliPath, repoRoot, branch);
+                if (switchInput is null)
+                    return;
+                await GitCliDialogs.RunWithOutputWindowAsync(
+                    this, "Git Switch / Checkout", repoRoot, branch,
+                    ct => GitCommandService.SwitchBranchAsync(gitCliPath, repoRoot, switchInput.Value.BranchName, switchInput.Value.CreateNew, ct));
+                break;
+            }
+            case GitActionKind.StashSave:
+            {
+                var stashInput = GitCliDialogs.ShowStashSaveDialog(this, repoRoot, branch);
+                if (stashInput is null)
+                    return;
+                await GitCliDialogs.RunWithOutputWindowAsync(
+                    this, "Git Stash Save", repoRoot, branch,
+                    ct => GitCommandService.StashSaveAsync(gitCliPath, repoRoot, stashInput.Value.Message, stashInput.Value.IncludeUntracked, ct));
+                break;
+            }
+            case GitActionKind.StashPop:
+            {
+                var stashes = await GitCommandService.GetStashListAsync(gitCliPath, repoRoot, CancellationToken.None);
+                if (stashes.Count == 0)
+                {
+                    MessageBox.Show(this, "복원할 Stash가 없습니다.", "Git Stash Pop",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                var selectedStash = GitCliDialogs.ShowStashPopDialog(this, repoRoot, stashes);
+                if (selectedStash is null)
+                    return;
+                await GitCliDialogs.RunWithOutputWindowAsync(
+                    this, "Git Stash Pop", repoRoot, branch,
+                    ct => GitCommandService.StashPopAsync(gitCliPath, repoRoot, selectedStash.Reference, ct));
+                break;
+            }
             case GitActionKind.StatusDiff:
             {
                 await GitCliDialogs.RunWithOutputWindowAsync(

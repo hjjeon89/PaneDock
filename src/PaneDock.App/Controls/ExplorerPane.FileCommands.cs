@@ -296,12 +296,12 @@ public partial class ExplorerPane
                 FileLocationsChanged?.Invoke(changed.Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
             }
 
-            ShowFileFeedback(result.Describe(command));
-            if (result.Error is not null)
-                MessageBox.Show(owner, result.Describe(command) + "\n\n" + result.Error,
-                    "파일 작업 오류", MessageBoxButton.OK, MessageBoxImage.Warning);
-            else if (result.Succeeded && command == FileCommand.Cut)
-                ClearClipboardIfUnchanged(clipboardSequence, new WindowInteropHelper(owner).Handle);
+        ShowFileFeedback(result.Describe(command));
+        if (result.Error is not null)
+            MessageBox.Show(owner, result.Describe(command) + "\n\n" + result.Error,
+                "파일 작업 오류", MessageBoxButton.OK, MessageBoxImage.Warning);
+        else if (result.Succeeded && command == FileCommand.Cut)
+            ClearClipboardIfUnchanged(clipboardSequence, new WindowInteropHelper(owner).Handle);
         }
         catch (Exception ex) when (ex is ExternalException or IOException or ArgumentException
                                    or UnauthorizedAccessException or NotSupportedException)
@@ -312,6 +312,40 @@ public partial class ExplorerPane
         finally
         {
             _fileOperationRunning = false;
+        }
+    }
+
+    private void CopySelectedPathsToClipboard()
+    {
+        var paths = Files.SelectedItems.OfType<ExplorerEntry>()
+            .Select(entry => entry.FullPath)
+            .Where(path => !string.IsNullOrWhiteSpace(path) && !ExplorerLocations.IsThisPc(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        if (paths.Length == 0
+            && SelectedTab is { Path.Length: > 0 } tab
+            && !ExplorerLocations.IsThisPc(tab.Path))
+        {
+            paths = [tab.Path];
+        }
+
+        if (paths.Length == 0)
+        {
+            ShowFileFeedback("복사할 경로가 없습니다.");
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(string.Join(Environment.NewLine, paths));
+            ShowFileFeedback(paths.Length == 1
+                ? $"경로 복사됨: {paths[0]}"
+                : $"{paths.Length:N0}개 경로 복사됨");
+        }
+        catch (ExternalException ex)
+        {
+            ShowFileFeedback("클립보드 복사 실패: " + ex.Message);
         }
     }
 

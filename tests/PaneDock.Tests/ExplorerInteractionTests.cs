@@ -19,6 +19,30 @@ public sealed class ExplorerInteractionTests
         Assert.AreEqual(@"D:\Work", ExplorerAddressCommand.GetWorkingDirectory(@"D:\Work", @"C:\Users\Test"));
         Assert.AreEqual(@"C:\Users\Test",
             ExplorerAddressCommand.GetWorkingDirectory(ExplorerLocations.ThisPc, @"C:\Users\Test"));
+
+        Assert.AreEqual(AddressShellCommand.PowerShell,
+            ExplorerAddressCommand.ParseShellCommand("powershell"));
+        Assert.AreEqual(AddressShellCommand.PowerShellCore,
+            ExplorerAddressCommand.ParseShellCommand(" PWSH.EXE "));
+        Assert.AreEqual(AddressShellCommand.WindowsTerminal,
+            ExplorerAddressCommand.ParseShellCommand("wt"));
+        Assert.AreEqual(AddressShellCommand.None,
+            ExplorerAddressCommand.ParseShellCommand("wt -d C:\\Temp"));
+
+        Assert.IsTrue(ExplorerAddressCommand.TryBuildShellLaunch("wt", @"D:\Work", out var wtLaunch));
+        Assert.IsNotNull(wtLaunch);
+        Assert.AreEqual("wt.exe", wtLaunch.FileName);
+        CollectionAssert.AreEqual(new[] { "-d", @"D:\Work" }, wtLaunch.Arguments.ToArray());
+
+        var history = new ClosedTabHistory(maxEntries: 2);
+        Assert.IsFalse(history.TryPop(out _));
+        history.Push(@"C:\First", new TabViewState { FilterText = "a" }, 0);
+        history.Push(@"C:\Second", new TabViewState { FilterText = "b" }, 1);
+        history.Push(@"C:\Third", new TabViewState { FilterText = "c" }, 2);
+        Assert.AreEqual(2, history.Count);
+        Assert.IsTrue(history.TryPop(out var third) && third?.Path == @"C:\Third" && third.OriginalIndex == 2);
+        Assert.IsTrue(history.TryPop(out var second) && second?.Path == @"C:\Second" && second.State.FilterText == "b");
+        Assert.IsFalse(history.TryPop(out _));
     }
 
     [TestMethod]

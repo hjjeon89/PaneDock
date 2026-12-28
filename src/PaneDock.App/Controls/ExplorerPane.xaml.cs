@@ -19,6 +19,7 @@ public partial class ExplorerPane : UserControl
 {
     private readonly DirectoryListingService _listing = new();
     private readonly List<ExplorerTab> _tabs = [];
+    private readonly ClosedTabHistory _closedTabs = new();
     private readonly DispatcherTimer _filterTimer;
     private readonly ExplorerNameNavigation _nameNavigation = new();
     private ExplorerTab? _displayedTab;
@@ -155,7 +156,7 @@ public partial class ExplorerPane : UserControl
         if (SelectedTab is not { } tab)
             return;
         if (_tabs.Count > 1)
-            CloseTab(tab);
+            CloseTab(tab, recordHistory: false);
         else
             _ = NavigateAsync(tab, ExplorerLocations.ThisPc, addHistory: true);
     }
@@ -223,7 +224,7 @@ public partial class ExplorerPane : UserControl
     private ExplorerTab? SelectedTab => (Tabs.SelectedItem as TabItem)?.Tag as ExplorerTab;
 
     private void AddTab(string path, bool restoreFallback = false,
-        TabViewState? state = null, bool activate = true)
+        TabViewState? state = null, bool activate = true, int? insertIndex = null)
     {
         var tab = new ExplorerTab { RequestedPath = path };
         tab.View.Filter = value => value is ExplorerEntry entry
@@ -238,7 +239,10 @@ public partial class ExplorerPane : UserControl
             tab.SortDescending = state.SortDescending;
         }
         ApplyTabSort(tab);
-        _tabs.Add(tab);
+        var targetIndex = insertIndex.HasValue
+            ? Math.Clamp(insertIndex.Value, 0, _tabs.Count)
+            : _tabs.Count;
+        _tabs.Insert(targetIndex, tab);
         var star = new TextBlock
         {
             Text = "★",
@@ -282,6 +286,9 @@ public partial class ExplorerPane : UserControl
             AddTab(string.IsNullOrEmpty(tab.Path) ? tab.RequestedPath : tab.Path,
                 restoreFallback: true, CaptureTabState(tab));
         context.Items.Add(duplicate);
+        var reopenClosed = new MenuItem { Header = "닫은 탭 다시 열기", InputGestureText = "Ctrl+Shift+T" };
+        reopenClosed.Click += (_, _) => ReopenClosedTab();
+        context.Items.Add(reopenClosed);
         var sendTo = new MenuItem { Header = "다른 패널로 이동" };
         for (var i = 1; i <= 4; i++)
         {
@@ -307,6 +314,7 @@ public partial class ExplorerPane : UserControl
         context.Items.Add(toggleFavorite);
         tabItem.ContextMenuOpening += (_, _) =>
         {
+            reopenClosed.IsEnabled = _closedTabs.Count > 0;
             var effectivePath = string.IsNullOrEmpty(tab.Path) ? tab.RequestedPath : tab.Path;
             var canPin = PinnedFolderService.CanPin(effectivePath);
             var isPinned = canPin && PinnedFolderService.IsPinned(_pinnedFolders, effectivePath);
@@ -315,8 +323,8 @@ public partial class ExplorerPane : UserControl
         };
         tabItem.ContextMenu = context;
         UpdateTabFavoriteIndicator(tab);
-        Tabs.Items.Add(tabItem);
-        Tabs.SelectedIndex = _tabs.Count - 1;
+        Tabs.Items.Insert(targetIndex, tabItem);
+        Tabs.SelectedIndex = targetIndex;
         _changingTab = false;
         ShowTab(tab);
         _ = NavigateAsync(tab, path, addHistory: true, restoreFallback: restoreFallback);
@@ -332,13 +340,19 @@ public partial class ExplorerPane : UserControl
             CloseTab(tab);
     }
 
-    private void CloseTab(ExplorerTab tab)
+    private void CloseTab(ExplorerTab tab, bool recordHistory = true)
     {
         if (_tabs.Count <= 1)
             return;
         var index = _tabs.IndexOf(tab);
         if (index < 0)
             return;
+
+        if (recordHistory)
+        {
+            var effectivePath = string.IsNullOrWhiteSpace(tab.Path) ? tab.RequestedPath : tab.Path;
+            _closedTabs.Push(effectivePath, CaptureTabState(tab), index);
+        }
 
         _filterTimer.Stop();
         _changingTab = true;
@@ -352,6 +366,22 @@ public partial class ExplorerPane : UserControl
         if (SelectedTab is { } next)
             ShowTab(next);
         SessionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ReopenClosedTab()
+    {
+        if (!_closedTabs.TryPop(out var closed) || closed is null)
+        {
+            ShowFileFeedback("복원할 닫힌 탭이 없습니다.");
+            return;
+        }
+
+        AddTab(
+            closed.Path,
+            restoreFallback: true,
+            closed.State,
+            activate: true,
+            insertIndex: closed.OriginalIndex);
     }
 
     private async Task NavigateAsync(
@@ -660,15 +690,15 @@ public partial class ExplorerPane : UserControl
         if (e.Key != Key.Enter || SelectedTab is not { } tab)
             return;
         e.Handled = true;
-        if (ExplorerAddressCommand.IsCommandPrompt(Address.Text))
+        if (ExplorerAddressCommand.ParseShellCommand(Address.Text) != AddressShellCommand.None)
         {
-            OpenCommandPrompt(tab);
+            OpenAddressShell(tab, Address.Text);
             return;
         }
         _ = NavigateAsync(tab, Address.Text, addHistory: true);
     }
 
-    private void OpenCommandPrompt(ExplorerTab tab)
+    private void OpenAddressShell(ExplorerTab tab, string commandText)
     {
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var workingDirectory = ExplorerAddressCommand.GetWorkingDirectory(tab.Path, profile);
@@ -676,21 +706,32 @@ public partial class ExplorerPane : UserControl
         {
             if (!Directory.Exists(workingDirectory))
                 workingDirectory = profile;
-            Process.Start(new ProcessStartInfo
+            if (!ExplorerAddressCommand.TryBuildShellLaunch(commandText, workingDirectory, out var launch)
+                || launch is null)
+                return;
+
+            var startInfo = new ProcessStartInfo
             {
-                FileName = "cmd.exe",
+                FileName = launch.FileName,
                 WorkingDirectory = workingDirectory,
                 UseShellExecute = true
-            });
+            };
+            if (launch.Arguments.Count > 0)
+            {
+                startInfo.Arguments = string.Join(' ',
+                    launch.Arguments.Select(arg => arg.Contains(' ') ? $"\"{arg}\"" : arg));
+            }
+
+            Process.Start(startInfo);
             EndAddressEdit();
-            Status.Text = $"명령 프롬프트 열기: {workingDirectory}";
+            Status.Text = $"{launch.DisplayName} 열기: {workingDirectory}";
         }
         catch (Exception ex) when (ex is Win32Exception or IOException
                                    or UnauthorizedAccessException or InvalidOperationException)
         {
-            Status.Text = "명령 프롬프트를 시작할 수 없습니다: " + ex.Message;
+            Status.Text = "터미널을 시작할 수 없습니다: " + ex.Message;
             MessageBox.Show(Window.GetWindow(this),
-                "명령 프롬프트를 시작할 수 없습니다.\n\n" + ex.Message,
+                "터미널을 시작할 수 없습니다.\n\n" + ex.Message,
                 "PaneDock", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -714,9 +755,15 @@ public partial class ExplorerPane : UserControl
 
     private void EditAddress_Click(object sender, RoutedEventArgs e) => BeginAddressEdit();
 
+    private void Address_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (Address.IsVisible)
+            EndAddressEdit();
+    }
+
     private void BreadcrumbSurface_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount == 2
+        if (e.ClickCount >= 1
             && (e.OriginalSource is not DependencyObject origin || FindParent<Button>(origin) is null))
         {
             e.Handled = true;
@@ -770,6 +817,8 @@ public partial class ExplorerPane : UserControl
             {
                 if (SelectedTab is { } selected && !SamePath(selected.Path, location))
                     _ = NavigateAsync(selected, location, addHistory: true);
+                else
+                    BeginAddressEdit();
             };
             BreadcrumbItems.Children.Add(button);
         }
@@ -952,6 +1001,9 @@ public partial class ExplorerPane : UserControl
                 if (SelectedTab is { } current)
                     CloseTab(current);
                 break;
+            case ExplorerShortcutAction.ReopenClosedTab:
+                ReopenClosedTab();
+                break;
             case ExplorerShortcutAction.NextTab:
                 SelectAdjacentTab(1);
                 break;
@@ -987,6 +1039,9 @@ public partial class ExplorerPane : UserControl
                 break;
             case ExplorerShortcutAction.Copy:
                 _ = RunFileCommandAsync(FileCommand.Copy);
+                break;
+            case ExplorerShortcutAction.CopyPath:
+                CopySelectedPathsToClipboard();
                 break;
             case ExplorerShortcutAction.Delete:
                 _ = RunFileCommandAsync(FileCommand.Delete);

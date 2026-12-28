@@ -314,7 +314,10 @@
                         </StackPanel>
                     </DockPanel>
                     <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="2,0,2,6"/>
-                    <StackPanel x:Name="GitMenuActionsPanel"/>
+                    <ScrollViewer MaxHeight="480" HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="GitMenuActionsPanel"/>
+                    </ScrollViewer>
                 </StackPanel>
             </Border>
         </Popup>

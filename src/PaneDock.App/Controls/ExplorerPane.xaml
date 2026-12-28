@@ -70,8 +70,9 @@
                 <Grid Grid.Column="5" MinWidth="30">
                     <Border x:Name="BreadcrumbSurface" Background="{DynamicResource PanelBackground}"
                             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                            CornerRadius="4" MouseLeftButtonDown="BreadcrumbSurface_MouseLeftButtonDown"
-                            ToolTip="경로를 클릭해 이동, ✎ 또는 Ctrl+L / Alt+D / F4로 직접 입력">
+                            CornerRadius="4" Cursor="IBeam"
+                            MouseLeftButtonDown="BreadcrumbSurface_MouseLeftButtonDown"
+                            ToolTip="상위 폴더 클릭으로 이동 · 주소창 빈 공간/현재 폴더 클릭 또는 Ctrl+L로 경로 직접 입력">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -93,7 +94,8 @@
                     </Border>
                     <TextBox x:Name="Address" Visibility="Collapsed"
                              VerticalContentAlignment="Center"
-                              KeyDown="Address_KeyDown" ToolTip="Enter: 경로 이동 · cmd: 현재 폴더에서 명령 프롬프트 · Esc: 취소"/>
+                             LostKeyboardFocus="Address_LostKeyboardFocus"
+                             KeyDown="Address_KeyDown" ToolTip="Enter: 경로 이동 · cmd / wt / pwsh / powershell: 현재 폴더에서 터미널 열기 · Esc: 취소"/>
                 </Grid>
                 <Button Grid.Column="6" Content="⌕" ToolTip="현재 폴더 필터 (Ctrl+F)" Width="30"
                         Padding="0" Click="ToggleFilter_Click"/>
