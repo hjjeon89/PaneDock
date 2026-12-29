@@ -54,6 +54,7 @@ public partial class MainWindow : Window
     private ExplorerPane? _compareSecondPane;
     private bool _compareDifferencesOnly;
     private bool _updatingCompareControls;
+    private bool _updatingLayoutControls;
     private readonly Version _appVersion;
     private readonly GitEnvironmentInfo _gitEnvironment =
         GitCommandService.DetectEnvironment(ReadTortoiseGitProcPathFromRegistry);
@@ -311,6 +312,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             ResizeSearchPopup();
+            UpdateResponsiveToolbar();
             _driveCheckTimer.Start();
             if (UpdateCheckService.ShouldAutoCheck(_lastUpdateCheckUtc, DateTime.UtcNow))
                 await RefreshUpdateStatusAsync(scheduleSave: true);
@@ -629,9 +631,9 @@ public partial class MainWindow : Window
             .ToArray();
         BookmarksEmptyText.Visibility = _pinnedFolders.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
-        BookmarksButton.Content = _pinnedFolders.Count > 0
-            ? $"★ 즐겨찾기 ({_pinnedFolders.Count}/{PinnedFolderService.MaxPinnedFolders}) ▾"
-            : "★ 즐겨찾기 ▾";
+        BookmarksLabel.Text = _pinnedFolders.Count > 0
+            ? $"즐겨찾기 ({_pinnedFolders.Count}/{PinnedFolderService.MaxPinnedFolders}) ▾"
+            : "즐겨찾기 ▾";
         if (_panes is not null)
         {
             foreach (var pane in _panes)
@@ -651,8 +653,8 @@ public partial class MainWindow : Window
         var atLimit = canPin && !isPinned && _pinnedFolders.Count >= PinnedFolderService.MaxPinnedFolders;
 
         PinFolderButton.IsEnabled = canPin && !atLimit;
-        PinFolderButton.Content = isPinned ? "★" : "☆";
-        PinFolderButton.Foreground = (Brush)FindResource(isPinned ? "AccentBrush" : "TextPrimary");
+        PinFolderIcon.Source = AppIcons.Get(isPinned ? "IconStarFilled" : "IconStarOutline");
+        PinFolderIcon.Opacity = canPin && !atLimit ? 1.0 : 0.45;
         PinFolderButton.ToolTip = !canPin
             ? "내 PC에서는 즐겨찾기에 고정할 수 없습니다."
             : atLimit
@@ -662,9 +664,10 @@ public partial class MainWindow : Window
                     : "현재 폴더 즐겨찾기 추가 (Ctrl+B)";
 
         BookmarkAddCurrentButton.IsEnabled = canPin && !atLimit;
-        BookmarkAddCurrentButton.Content = isPinned
-            ? "★ 고정됨 (해제)"
-            : atLimit ? $"최대 {PinnedFolderService.MaxPinnedFolders}개" : "+ 현재 폴더";
+        BookmarkAddCurrentIcon.Source = AppIcons.Get(isPinned ? "IconStarFilled" : atLimit ? "IconBlocked" : "IconAdd");
+        BookmarkAddCurrentLabel.Text = isPinned
+            ? "고정됨 (해제)"
+            : atLimit ? $"최대 {PinnedFolderService.MaxPinnedFolders}개" : "현재 폴더";
     }
 
     private void SetActivePane(ExplorerPane selected)
@@ -815,9 +818,9 @@ public partial class MainWindow : Window
             .ToArray();
         ProfilesEmptyText.Visibility = _profiles.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
-        ProfilesButton.Content = _profiles.Count > 0
-            ? $"⊞ 프리셋 ({_profiles.Count}) ▾"
-            : "⊞ 프리셋 ▾";
+        ProfilesLabel.Text = _profiles.Count > 0
+            ? $"프리셋 ({_profiles.Count}) ▾"
+            : "프리셋 ▾";
     }
 
     private WorkspaceProfile CaptureCurrentProfile(string name)
@@ -958,7 +961,7 @@ public partial class MainWindow : Window
 
         _gitMenuTargetPane = targetPane;
         var branch = targetPane.GitSnapshot?.Branch ?? "(Git)";
-        GitMenuBranchText.Text = "⑂ " + branch;
+        GitMenuBranchText.Text = branch;
         GitMenuRepoPathText.Text = repoRoot;
         GitMenuRepoPathText.ToolTip = repoRoot;
         GitMenuBackendText.Text = _gitEnvironment.BackendDisplayName;
@@ -996,6 +999,14 @@ public partial class MainWindow : Window
                 GitMenuActionsPanel.Children.Add(sep);
             }
 
+            var row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var icon = AppIcons.Create(AppIcons.GetGitActionIconKey(item.Action), 15, new Thickness(0, 0, 8, 0));
+            Grid.SetColumn(icon, 0);
+            row.Children.Add(icon);
+
             var content = new StackPanel();
             var title = new TextBlock
             {
@@ -1013,11 +1024,13 @@ public partial class MainWindow : Window
             desc.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
             content.Children.Add(title);
             content.Children.Add(desc);
+            Grid.SetColumn(content, 1);
+            row.Children.Add(content);
 
             var button = new Button
             {
                 Style = itemStyle,
-                Content = content,
+                Content = row,
                 Tag = item.Action,
                 ToolTip = item.Description
             };
@@ -1381,6 +1394,7 @@ public partial class MainWindow : Window
         CompareDiffOnlyToggle.Visibility = Visibility.Visible;
         CompareCopyDiffButton.Visibility = Visibility.Visible;
         _updatingCompareControls = false;
+        UpdateResponsiveToolbar();
         UpdateFolderComparison();
     }
 
@@ -1398,6 +1412,7 @@ public partial class MainWindow : Window
         CompareDiffOnlyToggle.Visibility = Visibility.Collapsed;
         CompareCopyDiffButton.Visibility = Visibility.Collapsed;
         _updatingCompareControls = false;
+        UpdateResponsiveToolbar();
         UpdateActivityText();
     }
 
@@ -1548,14 +1563,14 @@ public partial class MainWindow : Window
         if (selected.Length == 0)
         {
             FolderSummaryButton.IsEnabled = false;
-            FolderSummaryButton.Content = "📁 폴더를 선택하면 파일 수·용량 계산";
+            FolderSummaryText.Text = "폴더를 선택하면 파일 수·용량 계산";
             FolderBreakdownStatus.Text = "분석할 폴더를 선택하세요.";
             FolderBreakdownPopup.IsOpen = false;
             return;
         }
 
         FolderSummaryButton.IsEnabled = true;
-        FolderSummaryButton.Content = $"📁 {selected.Length:N0}개 폴더 · 계산 대기…";
+        FolderSummaryText.Text = $"{selected.Length:N0}개 폴더 · 계산 대기…";
         FolderBreakdownStatus.Text = $"{selected.Length:N0}개 폴더 분석을 준비 중입니다.";
         _folderAnalysisTimer.Start();
     }
@@ -1574,7 +1589,7 @@ public partial class MainWindow : Window
         {
             if (_closing || finished || generation != _folderAnalysisGeneration)
                 return;
-            FolderSummaryButton.Content = $"📁 {selected.Length:N0}개 폴더 · 계산 중…";
+            FolderSummaryText.Text = $"{selected.Length:N0}개 폴더 · 계산 중…";
             FolderBreakdownStatus.Text = $"분석 중: {update.CurrentFolder} · "
                 + $"파일 {update.Files:N0}개 · {FolderAnalysisItem.FormatSize(update.Bytes)}";
         });
@@ -1587,7 +1602,7 @@ public partial class MainWindow : Window
             finished = true;
 
             FolderBreakdownGrid.ItemsSource = report.Roots;
-            FolderSummaryButton.Content = $"📁 {report.Roots.Count:N0}개 · "
+            FolderSummaryText.Text = $"{report.Roots.Count:N0}개 · "
                 + $"파일 {report.TotalFiles:N0} · 하위 폴더 {report.TotalSubfolders:N0} · "
                 + FolderAnalysisItem.FormatSize(report.TotalBytes);
             FolderBreakdownStatus.Text = $"합계: 파일 {report.TotalFiles:N0}개, "
@@ -1608,7 +1623,7 @@ public partial class MainWindow : Window
         {
             if (!_closing && generation == _folderAnalysisGeneration)
             {
-                FolderSummaryButton.Content = "📁 폴더 분석 실패 · 클릭해 확인";
+                FolderSummaryText.Text = "폴더 분석 실패 · 클릭해 확인";
                 FolderBreakdownStatus.Text = "분석 실패: " + ex.Message;
             }
         }
@@ -1651,6 +1666,120 @@ public partial class MainWindow : Window
         if (sender is Button { Tag: string name }
             && Enum.TryParse(name, out PaneLayout layout))
             ApplyLayout(layout);
+    }
+
+    private void LayoutComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingLayoutControls || _initializing)
+            return;
+
+        if (LayoutComboBox.SelectedItem is ComboBoxItem { Tag: string name }
+            && Enum.TryParse(name, out PaneLayout layout))
+            ApplyLayout(layout);
+    }
+
+    private void MainToolbar_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateResponsiveToolbar();
+
+    private void UpdateResponsiveToolbar()
+    {
+        if (MainToolbarGrid is null || LayoutButtonsPanel is null || LayoutComboBox is null)
+            return;
+
+        var state = ToolbarLayoutPolicy.ComputeMainToolbar(
+            MainToolbarGrid.ActualWidth,
+            _compareFirstPane is not null);
+
+        LayoutButtonsPanel.Visibility = state.UseLayoutComboBox ? Visibility.Collapsed : Visibility.Visible;
+        LayoutComboBox.Visibility = state.UseLayoutComboBox ? Visibility.Visible : Visibility.Collapsed;
+        LayoutCaptionText.Visibility = state.ShowLayoutCaption ? Visibility.Visible : Visibility.Collapsed;
+
+        var compact = state.CompactActionButtons;
+        var labelVisibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        var chevronVisibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        var iconMargin = compact ? new Thickness(0) : new Thickness(0, 0, 4, 0);
+        var buttonPadding = compact ? new Thickness(6, 4, 6, 4) : new Thickness(8, 4, 8, 4);
+
+        ProfilesLabel.Visibility = labelVisibility;
+        ProfilesCompactChevron.Visibility = chevronVisibility;
+        ProfilesIcon.Margin = iconMargin;
+        ProfilesButton.Padding = buttonPadding;
+
+        BookmarksLabel.Visibility = labelVisibility;
+        BookmarksCompactChevron.Visibility = chevronVisibility;
+        BookmarksIcon.Margin = iconMargin;
+        BookmarksButton.Padding = buttonPadding;
+
+        SendToLabel.Visibility = labelVisibility;
+        SendToCompactChevron.Visibility = chevronVisibility;
+        SendToIcon.Margin = iconMargin;
+        SendToOtherPaneButton.Padding = buttonPadding;
+
+        CompareLabel.Visibility = labelVisibility;
+        CompareIcon.Margin = iconMargin;
+        CompareToggleButton.Padding = buttonPadding;
+
+        CompareCopyDiffLabel.Visibility = labelVisibility;
+        CompareCopyDiffCompactChevron.Visibility = chevronVisibility;
+        CompareCopyDiffIcon.Margin = iconMargin;
+        CompareCopyDiffButton.Padding = buttonPadding;
+
+        GitMenuLabel.Visibility = labelVisibility;
+        GitMenuCompactChevron.Visibility = chevronVisibility;
+        GitMenuIcon.Margin = iconMargin;
+        GitMenuButton.Padding = buttonPadding;
+
+        PreviewLabel.Visibility = labelVisibility;
+        PreviewIcon.Margin = iconMargin;
+        PreviewToggleButton.Padding = buttonPadding;
+
+        BatchRenameLabel.Visibility = labelVisibility;
+        BatchRenameIcon.Margin = iconMargin;
+        BatchRenameButton.Padding = buttonPadding;
+    }
+
+    private void UpdateLayoutSelectionVisuals()
+    {
+        if (LayoutButtonsPanel is null || LayoutComboBox is null)
+            return;
+
+        _updatingLayoutControls = true;
+        try
+        {
+            var layoutName = _layout.ToString();
+            var selectionBrush = (Brush)FindResource("SelectionBrush");
+            var accentBrush = (Brush)FindResource("AccentBrush");
+
+            foreach (var button in LayoutButtonsPanel.Children.OfType<Button>())
+            {
+                var isSelected = string.Equals(button.Tag as string, layoutName, StringComparison.Ordinal);
+                if (isSelected)
+                {
+                    button.Background = selectionBrush;
+                    button.BorderBrush = accentBrush;
+                    button.FontWeight = FontWeights.SemiBold;
+                }
+                else
+                {
+                    button.ClearValue(Control.BackgroundProperty);
+                    button.ClearValue(Control.BorderBrushProperty);
+                    button.ClearValue(Control.FontWeightProperty);
+                }
+            }
+
+            foreach (var item in LayoutComboBox.Items.OfType<ComboBoxItem>())
+            {
+                if (string.Equals(item.Tag as string, layoutName, StringComparison.Ordinal))
+                {
+                    LayoutComboBox.SelectedItem = item;
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            _updatingLayoutControls = false;
+        }
     }
 
     private void Minimize_Click(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
@@ -1817,6 +1946,7 @@ public partial class MainWindow : Window
             var visibleCount = PaneLayoutInfo.GetPaneCount(layout);
             SetActivePane(_activePane.Number <= visibleCount ? _activePane : _panes[0]);
         }
+        UpdateLayoutSelectionVisuals();
         UpdateFolderComparison();
         ScheduleSessionSave();
     }
@@ -2032,7 +2162,8 @@ public partial class MainWindow : Window
     private void ApplyTheme(bool isDark)
     {
         _lightTheme = !isDark;
-        ThemeButton.Content = _lightTheme ? "◐ Light" : "◐ Dark";
+        ThemeIcon.Source = AppIcons.Get(_lightTheme ? "IconSun" : "IconMoon");
+        ThemeLabel.Text = _lightTheme ? "Light" : "Dark";
         ThemeButton.ToolTip = _lightTheme
             ? "현재 Light · 클릭하면 Dark로 변경"
             : "현재 Dark · 클릭하면 Light로 변경";
@@ -2067,6 +2198,7 @@ public partial class MainWindow : Window
 
         if (_activePane is not null)
             SetActivePane(_activePane);
+        UpdateLayoutSelectionVisuals();
         UpdatePinButtonState();
         // Popups have separate focus scopes; WPF's default inactive-selection
         // colors can make selected rows unreadable in Dark mode. Keep both

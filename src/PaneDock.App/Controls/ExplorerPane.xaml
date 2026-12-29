@@ -25,13 +25,15 @@
                 <RowDefinition Height="28"/>
             </Grid.RowDefinitions>
             <DockPanel Grid.Row="0" Background="{DynamicResource CardBackground}">
-                <ToggleButton x:Name="TreeToggle" DockPanel.Dock="Left" Content="☷"
+                <ToggleButton x:Name="TreeToggle" DockPanel.Dock="Left"
                               Width="28" Margin="4,3,0,3" ToolTip="폴더 트리"
                               AutomationProperties.Name="폴더 트리"
                               Background="{DynamicResource CardBackground}"
                               Foreground="{DynamicResource TextPrimary}"
                               BorderBrush="{DynamicResource BorderBrush}"
-                              Checked="TreeToggle_Changed" Unchecked="TreeToggle_Changed"/>
+                              Checked="TreeToggle_Changed" Unchecked="TreeToggle_Changed">
+                    <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Source="{StaticResource IconFolderOpen}"/>
+                </ToggleButton>
                 <TextBlock x:Name="PaneTitle" DockPanel.Dock="Left" VerticalAlignment="Center"
                            Margin="10,0" FontWeight="SemiBold"/>
                 <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Content="+"
@@ -39,18 +41,22 @@
                 <Button x:Name="GitBranchBadge" DockPanel.Dock="Right"
                         Visibility="Collapsed" VerticalAlignment="Center"
                         Margin="4,0,4,0" Padding="5,2" MinHeight="0"
-                        MaxWidth="115" FontSize="11"
+                        MaxWidth="120" FontSize="11"
                         Background="Transparent" BorderThickness="0"
                         Foreground="{DynamicResource TextSecondary}"
                         AutomationProperties.Name="Git 브랜치 및 메뉴"
                         Click="GitBranchBadge_Click">
-                    <TextBlock x:Name="GitBranchText" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Image Style="{StaticResource ToolbarIcon}" Width="12" Height="12" Margin="0,0,3,0" Source="{StaticResource IconGitBranch}"/>
+                        <TextBlock x:Name="GitBranchText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </Button>
                 <TabControl x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged"
                             BorderThickness="0" Padding="0"/>
             </DockPanel>
-            <Grid Grid.Row="1" Margin="5,3">
+            <Grid x:Name="NavBarGrid" Grid.Row="1" Margin="5,3" SizeChanged="NavBarGrid_SizeChanged">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
@@ -60,14 +66,32 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Button Grid.Column="0" Content="←" ToolTip="뒤로 (Backspace, Alt+←)" Width="30" Padding="0" Click="Back_Click"/>
-                <Button Grid.Column="1" Content="→" ToolTip="앞으로 (Alt+→)" Width="30" Padding="0" Click="Forward_Click"/>
-                <Button Grid.Column="2" Content="↑" ToolTip="상위 폴더 (Alt+↑)" Width="30" Padding="0" Click="Up_Click"/>
-                <Button Grid.Column="3" x:Name="DrivesButton" Content="PC" ToolTip="내 PC · 드라이브 목록" Width="34"
-                        Padding="0" Click="Drives_Click"/>
-                <Button Grid.Column="4" Content="바탕화면" Width="64" Padding="0" ToolTip="바탕화면 바로가기"
-                        Click="Desktop_Click"/>
-                <Grid Grid.Column="5" MinWidth="30">
+                <Button Grid.Column="0" Content="←" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" ToolTip="뒤로 (Backspace, Alt+←)" Width="30" Padding="0" Click="Back_Click"/>
+                <Button Grid.Column="1" Content="→" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" ToolTip="앞으로 (Alt+→)" Width="30" Padding="0" Click="Forward_Click"/>
+                <Button Grid.Column="2" Content="↑" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" ToolTip="상위 폴더 (Alt+↑)" Width="30" Padding="0" Click="Up_Click"/>
+                <Button Grid.Column="3" x:Name="DrivesButton" ToolTip="내 PC · 드라이브 목록"
+                        Padding="7,0" Click="Drives_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="DrivesButtonIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconPc}"/>
+                        <TextBlock x:Name="DrivesButtonLabel" Text="PC" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="4" x:Name="DesktopButton" Padding="7,0" ToolTip="바탕화면 바로가기"
+                        Click="Desktop_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="DesktopButtonIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconDesktop}"/>
+                        <TextBlock x:Name="DesktopButtonLabel" Text="바탕화면" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="5" x:Name="DownloadsButton" Padding="7,0" ToolTip="다운로드 폴더 바로가기"
+                        AutomationProperties.Name="다운로드 폴더 바로가기"
+                        Click="Downloads_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="DownloadsButtonIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconDownloads}"/>
+                        <TextBlock x:Name="DownloadsButtonLabel" Text="다운로드" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Grid Grid.Column="6" MinWidth="30">
                     <Border x:Name="BreadcrumbSurface" Background="{DynamicResource PanelBackground}"
                             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                             CornerRadius="4" Cursor="IBeam"
@@ -85,11 +109,13 @@
                                 <StackPanel x:Name="BreadcrumbItems" Orientation="Horizontal"
                                             VerticalAlignment="Center"/>
                             </ScrollViewer>
-                            <Button Grid.Column="1" Content="✎" Width="23" Padding="0"
+                            <Button Grid.Column="1" Width="25" Padding="0"
                                     BorderThickness="0" Margin="0" MinHeight="0"
                                     ToolTip="경로 직접 입력 (Ctrl+L, Alt+D, F4)"
                                     AutomationProperties.Name="경로 직접 입력"
-                                    Click="EditAddress_Click"/>
+                                    Click="EditAddress_Click">
+                                <Image Style="{StaticResource ToolbarIcon}" Width="12" Height="12" Source="{StaticResource IconEdit}"/>
+                            </Button>
                         </Grid>
                     </Border>
                     <TextBox x:Name="Address" Visibility="Collapsed"
@@ -97,9 +123,13 @@
                              LostKeyboardFocus="Address_LostKeyboardFocus"
                              KeyDown="Address_KeyDown" ToolTip="Enter: 경로 이동 · cmd / wt / pwsh / powershell: 현재 폴더에서 터미널 열기 · Esc: 취소"/>
                 </Grid>
-                <Button Grid.Column="6" Content="⌕" ToolTip="현재 폴더 필터 (Ctrl+F)" Width="30"
-                        Padding="0" Click="ToggleFilter_Click"/>
-                <Button Grid.Column="7" Content="↻" ToolTip="새로 고침 (F5, Ctrl+R)" Width="30" Padding="0" Click="Refresh_Click"/>
+                <Button Grid.Column="7" ToolTip="현재 폴더 필터 (Ctrl+F)" Width="30"
+                        Padding="0" Click="ToggleFilter_Click">
+                    <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Source="{StaticResource IconFilter}"/>
+                </Button>
+                <Button Grid.Column="8" ToolTip="새로 고침 (F5, Ctrl+R)" Width="30" Padding="0" Click="Refresh_Click">
+                    <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Source="{StaticResource IconRefresh}"/>
+                </Button>
             </Grid>
             <Grid Grid.Row="2" x:Name="FilterPanel" Margin="7,0,7,3" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>

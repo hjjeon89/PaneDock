@@ -75,8 +75,13 @@
 
         <DockPanel Grid.Row="2" Margin="0,12,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="⌨ 단축키 도움말 (F1)" Padding="12,5" Margin="0,0,8,0"
-                        ToolTip="단축키 목록 팝업 열기" Click="OpenShortcuts_Click"/>
+                <Button Padding="12,5" Margin="0,0,8,0"
+                        ToolTip="단축키 목록 팝업 열기" Click="OpenShortcuts_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,6,0" Source="{StaticResource IconKeyboard}"/>
+                        <TextBlock Text="단축키 도움말 (F1)" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
                 <Button Content="닫기 (Esc)" Padding="16,5" IsCancel="True"
                         Click="Close_Click"/>
             </StackPanel>

@@ -278,23 +278,10 @@ public partial class ExplorerPane : UserControl
             ? Math.Clamp(insertIndex.Value, 0, _tabs.Count)
             : _tabs.Count;
         _tabs.Insert(targetIndex, tab);
-        var lockIcon = new TextBlock
-        {
-            Text = "🔒",
-            FontSize = 10,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 3, 0),
-            Visibility = Visibility.Collapsed
-        };
-        var star = new TextBlock
-        {
-            Text = "★",
-            FontSize = 11,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 4, 0),
-            Visibility = Visibility.Collapsed
-        };
-        star.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+        var lockIcon = AppIcons.Create("IconLock", 12, new Thickness(0, 0, 3, 0));
+        lockIcon.Visibility = Visibility.Collapsed;
+        var star = AppIcons.Create("IconStarFilled", 12, new Thickness(0, 0, 4, 0));
+        star.Visibility = Visibility.Collapsed;
         var label = new TextBlock { Text = $"탭 {++_tabCounter}", VerticalAlignment = VerticalAlignment.Center };
         var close = new Button
         {
@@ -327,18 +314,23 @@ public partial class ExplorerPane : UserControl
         tabItem.PreviewDrop += Tab_Drop;
         tabItem.PreviewMouseLeftButtonDown += Tab_DragStartMouseDown;
         var context = new ContextMenu();
-        var duplicate = new MenuItem { Header = "탭 복제" };
+        var duplicate = new MenuItem { Header = "탭 복제", Icon = AppIcons.Create("IconDuplicate", 14) };
         duplicate.Click += (_, _) =>
             AddTab(string.IsNullOrEmpty(tab.Path) ? tab.RequestedPath : tab.Path,
                 restoreFallback: true, CaptureTabState(tab));
         context.Items.Add(duplicate);
-        var toggleLock = new MenuItem { Header = "🔒 탭 잠금" };
+        var toggleLock = new MenuItem { Header = "탭 잠금", Icon = AppIcons.Create("IconLock", 14) };
         toggleLock.Click += (_, _) => ToggleTabLock(tab);
         context.Items.Add(toggleLock);
-        var reopenClosed = new MenuItem { Header = "닫은 탭 다시 열기", InputGestureText = "Ctrl+Shift+T" };
+        var reopenClosed = new MenuItem
+        {
+            Header = "닫은 탭 다시 열기",
+            Icon = AppIcons.Create("IconUndo", 14),
+            InputGestureText = "Ctrl+Shift+T"
+        };
         reopenClosed.Click += (_, _) => ReopenClosedTab();
         context.Items.Add(reopenClosed);
-        var sendTo = new MenuItem { Header = "다른 패널로 이동" };
+        var sendTo = new MenuItem { Header = "다른 패널로 이동", Icon = AppIcons.Create("IconSendTo", 14) };
         for (var i = 1; i <= 4; i++)
         {
             if (i == Number) continue;
@@ -353,7 +345,7 @@ public partial class ExplorerPane : UserControl
         }
         context.Items.Add(sendTo);
         context.Items.Add(new Separator());
-        var toggleFavorite = new MenuItem { Header = "☆ 즐겨찾기에 추가" };
+        var toggleFavorite = new MenuItem { Header = "즐겨찾기에 추가", Icon = AppIcons.Create("IconStarOutline", 14) };
         toggleFavorite.Click += (_, _) =>
         {
             var effectivePath = string.IsNullOrEmpty(tab.Path) ? tab.RequestedPath : tab.Path;
@@ -363,13 +355,15 @@ public partial class ExplorerPane : UserControl
         context.Items.Add(toggleFavorite);
         tabItem.ContextMenuOpening += (_, _) =>
         {
-            toggleLock.Header = tab.IsLocked ? "🔓 탭 잠금 해제" : "🔒 탭 잠금";
+            toggleLock.Header = tab.IsLocked ? "탭 잠금 해제" : "탭 잠금";
+            toggleLock.Icon = AppIcons.Create(tab.IsLocked ? "IconUnlock" : "IconLock", 14);
             reopenClosed.IsEnabled = _closedTabs.Count > 0;
             var effectivePath = string.IsNullOrEmpty(tab.Path) ? tab.RequestedPath : tab.Path;
             var canPin = PinnedFolderService.CanPin(effectivePath);
             var isPinned = canPin && PinnedFolderService.IsPinned(_pinnedFolders, effectivePath);
             toggleFavorite.IsEnabled = canPin;
-            toggleFavorite.Header = isPinned ? "★ 즐겨찾기에서 해제" : "☆ 즐겨찾기에 추가";
+            toggleFavorite.Header = isPinned ? "즐겨찾기에서 해제" : "즐겨찾기에 추가";
+            toggleFavorite.Icon = AppIcons.Create(isPinned ? "IconStarFilled" : "IconStarOutline", 14);
         };
         tabItem.ContextMenu = context;
         UpdateTabFavoriteIndicator(tab);
@@ -751,6 +745,42 @@ public partial class ExplorerPane : UserControl
             _ = NavigateOrOpenUnlockedTabAsync(tab,
                 Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
                 addHistory: true);
+    }
+
+    private void Downloads_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedTab is not { } tab)
+            return;
+
+        var downloadsPath = KnownFolderResolver.GetDownloadsPath();
+        if (!string.IsNullOrWhiteSpace(downloadsPath))
+            _ = NavigateOrOpenUnlockedTabAsync(tab, downloadsPath, addHistory: true);
+    }
+
+    private void NavBarGrid_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateNavBarCompactState(e.NewSize.Width);
+
+    private void UpdateNavBarCompactState(double availableWidth)
+    {
+        if (DrivesButtonLabel is null || DesktopButtonLabel is null || DownloadsButtonLabel is null)
+            return;
+
+        var compact = ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(availableWidth);
+        var labelVisibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        var iconMargin = compact ? new Thickness(0) : new Thickness(0, 0, 4, 0);
+        var buttonPadding = compact ? new Thickness(6, 0, 6, 0) : new Thickness(7, 0, 7, 0);
+
+        DrivesButtonLabel.Visibility = labelVisibility;
+        DrivesButtonIcon.Margin = iconMargin;
+        DrivesButton.Padding = buttonPadding;
+
+        DesktopButtonLabel.Visibility = labelVisibility;
+        DesktopButtonIcon.Margin = iconMargin;
+        DesktopButton.Padding = buttonPadding;
+
+        DownloadsButtonLabel.Visibility = labelVisibility;
+        DownloadsButtonIcon.Margin = iconMargin;
+        DownloadsButton.Padding = buttonPadding;
     }
 
     private void Address_KeyDown(object sender, KeyEventArgs e)
@@ -1245,8 +1275,8 @@ public partial class ExplorerPane : UserControl
         public BatchObservableCollection<ExplorerEntry> Items { get; } = [];
         public ICollectionView View { get; }
         public List<ExplorerEntry> SelectedEntries { get; } = [];
-        public TextBlock HeaderLock { get; set; } = null!;
-        public TextBlock HeaderStar { get; set; } = null!;
+        public Image HeaderLock { get; set; } = null!;
+        public Image HeaderStar { get; set; } = null!;
         public TextBlock HeaderLabel { get; set; } = null!;
         public Button HeaderCloseButton { get; set; } = null!;
         public TabItem TabItem { get; set; } = null!;

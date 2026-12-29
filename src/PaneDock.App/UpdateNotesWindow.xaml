@@ -16,8 +16,13 @@
 
         <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="True">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="RefreshButton" Content="↻ 다시 확인" Padding="11,4"
-                        Margin="0,0,6,0" Click="Refresh_Click"/>
+                <Button x:Name="RefreshButton" Padding="11,4"
+                        Margin="0,0,6,0" Click="Refresh_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,5,0" Source="{StaticResource IconRefresh}"/>
+                        <TextBlock Text="다시 확인" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
                 <Button x:Name="OpenReleaseButton" Content="GitHub 릴리스 열기" Padding="11,4"
                         Click="OpenRelease_Click"/>
             </StackPanel>

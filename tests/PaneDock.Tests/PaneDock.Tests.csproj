@@ -36,6 +36,10 @@
              Link="FeatureGuideCatalog.cs" />
     <Compile Include="..\..\src\PaneDock.App\Controls\UpdateHistoryCatalog.cs"
              Link="UpdateHistoryCatalog.cs" />
+    <Compile Include="..\..\src\PaneDock.App\Controls\AppIcons.cs"
+             Link="AppIcons.cs" />
+    <Content Include="..\..\src\PaneDock.App\Resources\Icons.xaml"
+             Link="Resources\Icons.xaml" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="System.IO" />
   </ItemGroup>
 </Project>

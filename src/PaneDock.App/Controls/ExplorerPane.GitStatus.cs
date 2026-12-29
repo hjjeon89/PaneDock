@@ -87,8 +87,8 @@ public partial class ExplorerPane
         GitBranchText.Text = !inRepo
             ? ""
             : snapshot is not null
-                ? "⑂ " + snapshot.Branch
-                : "⑂ Git";
+                ? snapshot.Branch
+                : "Git";
         GitBranchBadge.ToolTip = !inRepo
             ? null
             : $"Git 저장소: {GitRepositoryRoot}"

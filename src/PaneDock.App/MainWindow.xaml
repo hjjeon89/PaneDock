@@ -58,40 +58,54 @@
                          TextChanged="GlobalSearch_TextChanged"
                          KeyDown="GlobalSearch_KeyDown"
                          AutomationProperties.Name="파일 검색어"/>
-                <Button x:Name="GlobalSearchButton" Grid.Column="1" Content="⌕" Margin="6,0,0,0" Width="32" Padding="0"
+                <Button x:Name="GlobalSearchButton" Grid.Column="1" Margin="6,0,0,0" Width="32" Padding="0"
                          shell:WindowChrome.IsHitTestVisibleInChrome="True"
                          ToolTip="상단 검색 결과 표시 · 검색 실행"
-                         Click="OpenSearch_Click"/>
+                         Click="OpenSearch_Click">
+                    <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Source="{StaticResource IconSearch}"/>
+                </Button>
             </Grid>
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                <Button x:Name="FeatureGuideButton" Content="ⓘ 기능" Height="28" MinHeight="0"
+                <Button x:Name="FeatureGuideButton" Height="28" MinHeight="0"
                         Padding="9,0" Margin="0,0,6,0" FontSize="12" FontWeight="SemiBold"
                         ToolTip="PaneDock 주요 기능 안내 창 열기"
                         AutomationProperties.Name="기능 안내"
-                        Click="FeatureGuide_Click"/>
+                        Click="FeatureGuide_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,5,0" Source="{StaticResource IconInfo}"/>
+                        <TextBlock Text="기능" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
                 <Button x:Name="UpdateStatusButton" Width="30" Height="28" MinHeight="0"
                         Padding="0" Margin="0,0,6,0"
                         ToolTip="새 버전 확인 · 최신 변경 내용"
                         AutomationProperties.Name="버전 및 변경 내용 확인"
                         Click="UpdateStatus_Click">
                     <Grid Width="28" Height="26">
-                        <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="14"
-                                   Text="&#xE895;"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14"
+                               Source="{StaticResource IconRefresh}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Ellipse x:Name="UpdateBadgeDot" Width="7" Height="7"
                                  HorizontalAlignment="Right" VerticalAlignment="Top"
                                  Margin="0,3,3,0" Visibility="Collapsed"
                                  Fill="{DynamicResource AccentBrush}"/>
                     </Grid>
                 </Button>
-                <Button x:Name="ShortcutHelpButton" Content="?" Width="30" Height="28" MinHeight="0"
-                        Padding="0" Margin="0,0,8,0" FontSize="15" FontWeight="Bold"
+                <Button x:Name="ShortcutHelpButton" Width="30" Height="28" MinHeight="0"
+                        Padding="0" Margin="0,0,8,0"
                         ToolTip="단축키 도움말 (F1)"
                         AutomationProperties.Name="단축키 도움말"
-                        Click="ShortcutHelp_Click"/>
-                <Button x:Name="ThemeButton" Content="◐ Light" ToolTip="현재 Light · Dark로 변경"
-                         Click="Theme_Click" Margin="0,0,10,0" VerticalAlignment="Center" Padding="12,4"/>
+                        Click="ShortcutHelp_Click">
+                    <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Source="{StaticResource IconHelp}"/>
+                </Button>
+                <Button x:Name="ThemeButton" ToolTip="현재 Light · Dark로 변경"
+                         Click="Theme_Click" Margin="0,0,10,0" VerticalAlignment="Center" Padding="12,4">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="ThemeIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,5,0" Source="{StaticResource IconSun}"/>
+                        <TextBlock x:Name="ThemeLabel" Text="Light" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
                 <Button Style="{StaticResource WindowButton}" Content="&#xE921;"
                         AutomationProperties.Name="최소화" ToolTip="최소화" Click="Minimize_Click"/>
                 <Button Click="Maximize_Click">
@@ -115,22 +129,109 @@
                         AutomationProperties.Name="닫기" ToolTip="닫기" Click="Close_Click"/>
             </StackPanel>
         </Grid>
-        <DockPanel Grid.Row="1" LastChildFill="False" VerticalAlignment="Center">
-            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                <TextBlock Text="레이아웃" VerticalAlignment="Center" Margin="4,0,10,0"
-                           Foreground="{DynamicResource TextSecondary}" FontWeight="SemiBold"/>
-                <Button Tag="Single" Content="▣  1" ToolTip="단일 패널" Click="Layout_Click"/>
-                <Button Tag="TwoColumns" Content="◫  2↔" ToolTip="좌우 2분할" Click="Layout_Click"/>
-                <Button Tag="TwoRows" Content="⊟  2↕" ToolTip="상하 2분할" Click="Layout_Click"/>
-                <Button Tag="ThreeLeft" Content="▥  3L" ToolTip="왼쪽 1개, 오른쪽 상하 2개" Click="Layout_Click"/>
-                <Button Tag="ThreeTop" Content="▤  3T" ToolTip="위쪽 1개, 아래쪽 좌우 2개" Click="Layout_Click"/>
-                <Button Tag="FourGrid" Content="▦  4" ToolTip="2×2 4분할" Click="Layout_Click"/>
-                <Button x:Name="ProfilesButton" Content="⊞ 프리셋 ▾" Padding="8,4" Margin="8,2,2,2"
+        <Grid x:Name="MainToolbarGrid" Grid.Row="1" VerticalAlignment="Center"
+              SizeChanged="MainToolbar_SizeChanged">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*" MinWidth="8"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="LayoutButtonsPanel" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="LayoutCaptionText" Text="레이아웃" VerticalAlignment="Center" Margin="4,0,8,0"
+                               Foreground="{DynamicResource TextSecondary}" FontWeight="SemiBold"/>
+                    <Button Tag="Single" Padding="7,4" ToolTip="단일 패널" Click="Layout_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconLayoutSingle}"/>
+                            <TextBlock Text="1" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="TwoColumns" Padding="7,4" ToolTip="좌우 2분할" Click="Layout_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconLayoutTwoColumns}"/>
+                            <TextBlock Text="2↔" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="TwoRows" Padding="7,4" ToolTip="상하 2분할" Click="Layout_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconLayoutTwoRows}"/>
+                            <TextBlock Text="2↕" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="ThreeLeft" Padding="7,4" ToolTip="왼쪽 1개, 오른쪽 상하 2개" Click="Layout_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconLayoutThreeLeft}"/>
+                            <TextBlock Text="3L" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="ThreeTop" Padding="7,4" ToolTip="위쪽 1개, 아래쪽 좌우 2개" Click="Layout_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconLayoutThreeTop}"/>
+                            <TextBlock Text="3T" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="FourGrid" Padding="7,4" ToolTip="2×2 4분할" Click="Layout_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconLayoutFourGrid}"/>
+                            <TextBlock Text="4" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <ComboBox x:Name="LayoutComboBox" Visibility="Collapsed"
+                          MinWidth="118" Height="30" Margin="2" Padding="7,3"
+                          VerticalContentAlignment="Center"
+                          ToolTip="패널 레이아웃 선택"
+                          AutomationProperties.Name="패널 레이아웃 선택"
+                          SelectionChanged="LayoutComboBox_SelectionChanged">
+                    <ComboBoxItem Tag="Single">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,6,0" Source="{StaticResource IconLayoutSingle}"/>
+                            <TextBlock Text="1 단일" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+                    <ComboBoxItem Tag="TwoColumns">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,6,0" Source="{StaticResource IconLayoutTwoColumns}"/>
+                            <TextBlock Text="2↔ 좌우" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+                    <ComboBoxItem Tag="TwoRows">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,6,0" Source="{StaticResource IconLayoutTwoRows}"/>
+                            <TextBlock Text="2↕ 상하" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+                    <ComboBoxItem Tag="ThreeLeft">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,6,0" Source="{StaticResource IconLayoutThreeLeft}"/>
+                            <TextBlock Text="3L 3분할(좌)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+                    <ComboBoxItem Tag="ThreeTop">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,6,0" Source="{StaticResource IconLayoutThreeTop}"/>
+                            <TextBlock Text="3T 3분할(상)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+                    <ComboBoxItem Tag="FourGrid">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,6,0" Source="{StaticResource IconLayoutFourGrid}"/>
+                            <TextBlock Text="4 2×2" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+                </ComboBox>
+                <Button x:Name="ProfilesButton" Padding="8,4" Margin="6,2,2,2"
                         ToolTip="작업공간 프리셋 저장 및 전환 (레이아웃·분할 비율·탭 구성)"
                         AutomationProperties.Name="작업공간 프리셋"
-                        Click="Profiles_Click"/>
+                        Click="Profiles_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="ProfilesIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconPreset}"/>
+                        <TextBlock x:Name="ProfilesLabel" Text="프리셋 ▾" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ProfilesCompactChevron" Text="▾" Visibility="Collapsed" Margin="2,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <StackPanel.Resources>
                     <Style x:Key="ToolbarToggleStyle" TargetType="ToggleButton">
                         <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
@@ -150,53 +251,94 @@
                         </Style.Triggers>
                     </Style>
                 </StackPanel.Resources>
-                <Button x:Name="PinFolderButton" Content="☆" Width="32" Padding="0" Margin="0,0,4,0"
+                <Button x:Name="PinFolderButton" Width="32" Padding="0" Margin="0,0,4,0"
                         ToolTip="현재 폴더 즐겨찾기 추가/해제 (Ctrl+B)"
                         AutomationProperties.Name="현재 폴더 즐겨찾기"
-                        Click="PinFolder_Click"/>
-                <Button x:Name="BookmarksButton" Content="★ 즐겨찾기 ▾" Padding="8,4" Margin="0,0,6,0"
+                        Click="PinFolder_Click">
+                    <Image x:Name="PinFolderIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Source="{StaticResource IconStarOutline}"/>
+                </Button>
+                <Button x:Name="BookmarksButton" Padding="8,4" Margin="0,0,4,0"
                         ToolTip="고정된 폴더 목록 열기 (Ctrl+Shift+B)"
                         AutomationProperties.Name="즐겨찾기 목록"
-                        Click="Bookmarks_Click"/>
-                <Button x:Name="SendToOtherPaneButton" Content="⇄ 보내기 ▾" Padding="8,4" Margin="0,0,4,0"
+                        Click="Bookmarks_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="BookmarksIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconStarFilled}"/>
+                        <TextBlock x:Name="BookmarksLabel" Text="즐겨찾기 ▾" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="BookmarksCompactChevron" Text="▾" Visibility="Collapsed" Margin="2,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="SendToOtherPaneButton" Padding="8,4" Margin="0,0,4,0"
                         ToolTip="활성 패널의 현재 폴더를 지정한 패널(1~4)의 새 탭으로 보내기 · Ctrl+M: 다음 패널"
                         AutomationProperties.Name="지정한 패널에 새 탭으로 보내기"
-                        Click="SendToOtherPane_Click"/>
-                <ToggleButton x:Name="CompareToggleButton" Content="≍ 비교"
+                        Click="SendToOtherPane_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="SendToIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconSendTo}"/>
+                        <TextBlock x:Name="SendToLabel" Text="보내기 ▾" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="SendToCompactChevron" Text="▾" Visibility="Collapsed" Margin="2,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <ToggleButton x:Name="CompareToggleButton"
                               Style="{StaticResource ToolbarToggleStyle}"
                               Margin="0,0,4,0"
                               ToolTip="두 패널 파일·폴더 차이 비교 켜기/끄기 (F8)"
                               AutomationProperties.Name="두 패널 폴더 비교"
                               Checked="CompareToggle_Changed"
-                              Unchecked="CompareToggle_Changed"/>
+                              Unchecked="CompareToggle_Changed">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="CompareIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconCompare}"/>
+                        <TextBlock x:Name="CompareLabel" Text="비교" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ToggleButton>
                 <ToggleButton x:Name="CompareDiffOnlyToggle" Content="차이만"
                               Style="{StaticResource ToolbarToggleStyle}"
-                              Visibility="Collapsed" Margin="0,0,6,0"
+                              Visibility="Collapsed" Margin="0,0,4,0"
                               ToolTip="차이가 있는 파일·폴더만 필터링해 표시"
                               AutomationProperties.Name="차이 항목만 표시"
                               Checked="CompareDiffOnly_Changed"
                               Unchecked="CompareDiffOnly_Changed"/>
-                <Button x:Name="CompareCopyDiffButton" Content="차이 복사 ▾"
+                <Button x:Name="CompareCopyDiffButton"
                         Visibility="Collapsed" Padding="8,4" Margin="0,0,4,0"
                         ToolTip="비교 중인 두 패널의 유일·최신 항목을 반대쪽 패널로 복사"
                         AutomationProperties.Name="비교 차이 항목 복사"
-                        Click="CompareCopyDiff_Click"/>
-                <Button x:Name="GitMenuButton" Content="⑂ Git ▾" Padding="8,4" Margin="0,0,4,0"
+                        Click="CompareCopyDiff_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="CompareCopyDiffIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconCopyDiff}"/>
+                        <TextBlock x:Name="CompareCopyDiffLabel" Text="차이 복사 ▾" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="CompareCopyDiffCompactChevron" Text="▾" Visibility="Collapsed" Margin="2,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="GitMenuButton" Padding="8,4" Margin="0,0,4,0"
                         IsEnabled="False"
                         ToolTip="현재 폴더가 Git 저장소일 때 Git 작업을 실행합니다"
                         AutomationProperties.Name="Git 메뉴"
-                        Click="GitMenu_Click"/>
-                <ToggleButton x:Name="PreviewToggleButton" Content="👁 미리보기"
+                        Click="GitMenu_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="GitMenuIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconGitBranch}"/>
+                        <TextBlock x:Name="GitMenuLabel" Text="Git ▾" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="GitMenuCompactChevron" Text="▾" Visibility="Collapsed" Margin="2,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <ToggleButton x:Name="PreviewToggleButton"
                               Style="{StaticResource ToolbarToggleStyle}"
                               Margin="0,0,4,0"
                               ToolTip="선택한 텍스트·코드·이미지 파일 빠른 미리보기 (Alt+P)"
                               AutomationProperties.Name="파일 미리보기"
                               Checked="PreviewToggle_Changed"
-                              Unchecked="PreviewToggle_Changed"/>
-                <Button Content="일괄 변경" Padding="9,4" ToolTip="선택 파일의 이름/확장자 일괄 변경과 미리보기"
-                        Click="BatchRename_Click"/>
+                              Unchecked="PreviewToggle_Changed">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="PreviewIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconPreview}"/>
+                        <TextBlock x:Name="PreviewLabel" Text="미리보기" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ToggleButton>
+                <Button x:Name="BatchRenameButton" Padding="8,4" ToolTip="선택 파일의 이름/확장자 일괄 변경과 미리보기"
+                        Click="BatchRename_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="BatchRenameIcon" Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconEdit}"/>
+                        <TextBlock x:Name="BatchRenameLabel" Text="일괄 변경" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
             </StackPanel>
-        </DockPanel>
+        </Grid>
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
@@ -283,11 +425,15 @@
                        Text="선택 항목 없음" VerticalAlignment="Center"
                        Margin="12,0,14,0" Foreground="{DynamicResource TextSecondary}"/>
             <Button x:Name="FolderSummaryButton" Grid.Column="2"
-                    Content="📁 폴더를 선택하면 파일 수·용량 계산"
                     Height="30" Padding="12,3" IsEnabled="False"
                     AutomationProperties.Name="하단 폴더 분석"
                     ToolTip="선택한 폴더들의 파일 수·하위 폴더 수·총용량 · 클릭하면 폴더별 상세 표시"
-                    Click="FolderSummary_Click"/>
+                    Click="FolderSummary_Click">
+                <StackPanel Orientation="Horizontal">
+                    <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,5,0" Source="{StaticResource IconFolder}"/>
+                    <TextBlock x:Name="FolderSummaryText" Text="폴더를 선택하면 파일 수·용량 계산" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
         </Grid>
         <Popup x:Name="FolderBreakdownPopup" Placement="Top" StaysOpen="False"
                AllowsTransparency="True" VerticalOffset="-5"
@@ -302,8 +448,13 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" Margin="0,0,0,9">
-                        <Button DockPanel.Dock="Right" Content="↻ 다시 계산"
-                                Padding="10,4" Click="FolderSummaryRefresh_Click"/>
+                        <Button DockPanel.Dock="Right"
+                                Padding="10,4" Click="FolderSummaryRefresh_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Style="{StaticResource ToolbarIcon}" Width="13" Height="13" Margin="0,0,5,0" Source="{StaticResource IconRefresh}"/>
+                                <TextBlock Text="다시 계산" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                         <TextBlock Text="선택 폴더별 상세 분석" FontWeight="SemiBold"
                                    FontSize="13" VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextPrimary}"/>
@@ -395,8 +546,11 @@
                                 AutomationProperties.Name="프리셋 닫기"
                                 Click="ProfilesClose_Click"/>
                         <StackPanel>
-                            <TextBlock Text="⊞ 작업공간 프리셋" FontSize="15" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimary}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Image Style="{StaticResource ToolbarIcon}" Width="16" Height="16" Margin="0,0,6,0" Source="{StaticResource IconPreset}"/>
+                                <TextBlock Text="작업공간 프리셋" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimary}"/>
+                            </StackPanel>
                             <TextBlock Text="현재 패널 배치·분할 비율·탭 구성을 저장하고 전환합니다 (최대 12개)"
                                        FontSize="11" Margin="0,2,0,0"
                                        Foreground="{DynamicResource TextSecondary}"/>
@@ -491,9 +645,12 @@
                                        Foreground="{DynamicResource AccentBrush}"/>
                         </Border>
                         <StackPanel Margin="0,0,8,0">
-                            <TextBlock x:Name="GitMenuBranchText" FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimary}"
-                                       TextTrimming="CharacterEllipsis"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,5,0" Source="{StaticResource IconGitBranch}"/>
+                                <TextBlock x:Name="GitMenuBranchText" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
                             <TextBlock x:Name="GitMenuRepoPathText" FontSize="10" Margin="0,2,0,0"
                                        Foreground="{DynamicResource TextSecondary}"
                                        TextTrimming="CharacterEllipsis"/>
@@ -522,18 +679,26 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" Margin="0,0,0,10">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="BookmarkAddCurrentButton" Content="+ 현재 폴더"
+                            <Button x:Name="BookmarkAddCurrentButton"
                                     Height="28" MinHeight="0" Padding="10,0" Margin="0,0,6,0"
                                     ToolTip="활성 패널의 현재 폴더를 즐겨찾기에 추가/해제 (Ctrl+B)"
-                                    Click="BookmarkAddCurrent_Click"/>
+                                    Click="BookmarkAddCurrent_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Image x:Name="BookmarkAddCurrentIcon" Style="{StaticResource ToolbarIcon}" Width="13" Height="13" Margin="0,0,5,0" Source="{StaticResource IconAdd}"/>
+                                    <TextBlock x:Name="BookmarkAddCurrentLabel" Text="현재 폴더" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                             <Button Content="×" Width="28" Height="28" MinHeight="0" Padding="0"
                                     ToolTip="즐겨찾기 닫기 (Esc)"
                                     AutomationProperties.Name="즐겨찾기 닫기"
                                     Click="BookmarksClose_Click"/>
                         </StackPanel>
                         <StackPanel>
-                            <TextBlock Text="★ 즐겨찾기 폴더" FontSize="15" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimary}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Image Style="{StaticResource ToolbarIcon}" Width="16" Height="16" Margin="0,0,6,0" Source="{StaticResource IconStarFilled}"/>
+                                <TextBlock Text="즐겨찾기 폴더" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimary}"/>
+                            </StackPanel>
                             <TextBlock Text="클릭하면 활성 패널에 열립니다 · 최대 9개 (Ctrl+1–9 빠른 이동)"
                                        FontSize="11" Margin="0,2,0,0"
                                        Foreground="{DynamicResource TextSecondary}"/>
@@ -643,8 +808,11 @@
                                 AutomationProperties.Name="도움말 닫기"
                                 Click="ShortcutHelpClose_Click"/>
                         <StackPanel>
-                            <TextBlock Text="⌨ 키보드 단축키" FontSize="16" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimary}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Image Style="{StaticResource ToolbarIcon}" Width="16" Height="16" Margin="0,0,6,0" Source="{StaticResource IconKeyboard}"/>
+                                <TextBlock Text="키보드 단축키" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimary}"/>
+                            </StackPanel>
                             <TextBlock Text="PaneDock에서 지원하는 Windows 탐색기 단축키"
                                        FontSize="11" Margin="0,3,0,0"
                                        Foreground="{DynamicResource TextSecondary}"/>
