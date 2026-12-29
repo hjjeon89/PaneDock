@@ -41,6 +41,18 @@ internal sealed class ExplorerNameNavigation
         files.ScrollIntoView(match);
     }
 
+    internal void SelectNext(ListBox listBox, char letter, long now)
+    {
+        var index = FindNext(listBox.Items, listBox.SelectedIndex, letter, now);
+        if (index < 0 || listBox.Items[index] is not ExplorerEntry match)
+            return;
+
+        if (listBox.SelectedItems.Count > 1)
+            listBox.UnselectAll();
+        listBox.SelectedItem = match;
+        listBox.ScrollIntoView(match);
+    }
+
     internal int FindNext(IList items, int selectedIndex, char letter, long now)
     {
         letter = char.ToUpperInvariant(letter);

@@ -19,6 +19,8 @@ public sealed class ExplorerKeyboardShortcutsTests
         Check(Key.L, ModifierKeys.Control, ExplorerShortcutAction.EditAddress);
         Check(Key.F4, ModifierKeys.None, ExplorerShortcutAction.EditAddress);
         Check(Key.F, ModifierKeys.Control, ExplorerShortcutAction.Filter);
+        Check(Key.F, ModifierKeys.Control | ModifierKeys.Shift, ExplorerShortcutAction.ContentSearch);
+        Check(Key.H, ModifierKeys.Control, ExplorerShortcutAction.ToggleHiddenFiles);
         Check(Key.E, ModifierKeys.Control, ExplorerShortcutAction.GlobalSearch);
         Check(Key.F3, ModifierKeys.None, ExplorerShortcutAction.GlobalSearch);
         Check(Key.F6, ModifierKeys.None, ExplorerShortcutAction.FocusNextArea);

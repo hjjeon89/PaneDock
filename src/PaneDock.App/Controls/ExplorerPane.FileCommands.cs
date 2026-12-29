@@ -61,8 +61,8 @@ public partial class ExplorerPane
         return command switch
         {
             FileCommand.NewFolder or FileCommand.NewFile or FileCommand.Paste => true,
-            FileCommand.Rename => Files.SelectedItems.Count == 1,
-            _ => Files.SelectedItems.Count > 0
+            FileCommand.Rename => ActiveSelectedItems.Count == 1,
+            _ => ActiveSelectedItems.Count > 0
         };
     }
 
@@ -88,7 +88,7 @@ public partial class ExplorerPane
         if (Files.ContextMenu is not { } menu)
             return;
         UpdateFileContextMenu();
-        menu.PlacementTarget = Files;
+        menu.PlacementTarget = ActiveFileControl;
         menu.IsOpen = true;
     }
 
@@ -101,7 +101,7 @@ public partial class ExplorerPane
             return false;
 
         var folder = tab.Path;
-        var entries = Files.SelectedItems.OfType<ExplorerEntry>().ToArray();
+        var entries = ActiveSelectedItems.OfType<ExplorerEntry>().ToArray();
         var paths = entries.Select(entry => entry.FullPath).ToArray();
         var commands = Files.ContextMenu.Items.OfType<MenuItem>()
             .Where(item => item.Tag is string tag && Enum.TryParse<FileCommand>(tag, out _))
@@ -113,10 +113,11 @@ public partial class ExplorerPane
                     label += "\t" + item.InputGestureText;
                 return new ShellContextMenuService.Command(action, label, CanRunFileCommand(action));
             }).ToArray();
-        var anchor = keyboard && Files.SelectedItem is not null
-            ? (Files.ItemContainerGenerator.ContainerFromItem(Files.SelectedItem) as FrameworkElement ?? Files)
-            : Files;
-        var position = keyboard ? new Point(12, Math.Min(anchor.ActualHeight, 28)) : Mouse.GetPosition(Files);
+        var activeControl = ActiveFileControl;
+        var anchor = keyboard && ActiveSelectedItem is not null
+            ? (activeControl.ItemContainerGenerator.ContainerFromItem(ActiveSelectedItem) as FrameworkElement ?? activeControl)
+            : activeControl;
+        var position = keyboard ? new Point(12, Math.Min(anchor.ActualHeight, 28)) : Mouse.GetPosition(activeControl);
         var point = anchor.PointToScreen(position);
         ShellContextMenuService.Result result;
         _shellMenuOpen = true;
@@ -140,7 +141,7 @@ public partial class ExplorerPane
         // Never execute a PaneDock command against a different selection.
         var sameSelection = !_disposed && ReferenceEquals(SelectedTab, tab) &&
             SamePath(tab.Path, folder) && paths.ToHashSet(StringComparer.OrdinalIgnoreCase)
-                .SetEquals(Files.SelectedItems.OfType<ExplorerEntry>().Select(entry => entry.FullPath));
+                .SetEquals(ActiveSelectedItems.OfType<ExplorerEntry>().Select(entry => entry.FullPath));
         if (sameSelection && result.Action is { } action)
         {
             if (CanRunFileCommand(action))
@@ -160,14 +161,14 @@ public partial class ExplorerPane
 
     private void Files_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject source && FindParent<DataGridRow>(source) is { } row)
+        if (e.OriginalSource is DependencyObject source && FindEntryContainerItem(source) is { } entry)
         {
-            if (!row.IsSelected)
-                Files.SelectedItem = row.Item;
+            if (!ActiveSelectedItems.Contains(entry))
+                ActiveSelectedItem = entry;
         }
         else
         {
-            Files.UnselectAll();
+            ClearActiveSelection();
         }
     }
 
@@ -185,7 +186,7 @@ public partial class ExplorerPane
         _fileOperationRunning = true;
         try
         {
-            var selected = Files.SelectedItems.OfType<ExplorerEntry>().ToArray();
+            var selected = ActiveSelectedItems.OfType<ExplorerEntry>().ToArray();
             var folder = command == FileCommand.Paste && pasteFolder is not null
                 ? pasteFolder : tab.Path;
             if (command is FileCommand.Copy or FileCommand.Cut)
@@ -317,7 +318,7 @@ public partial class ExplorerPane
 
     private void CopySelectedPathsToClipboard()
     {
-        var paths = Files.SelectedItems.OfType<ExplorerEntry>()
+        var paths = ActiveSelectedItems.OfType<ExplorerEntry>()
             .Select(entry => entry.FullPath)
             .Where(path => !string.IsNullOrWhiteSpace(path) && !ExplorerLocations.IsThisPc(path))
             .Distinct(StringComparer.OrdinalIgnoreCase)

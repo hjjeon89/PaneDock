@@ -58,4 +58,5 @@ public sealed class TabViewState
     public bool SortDescending { get; set; }
     public bool IsLocked { get; set; }
     public bool GroupByDate { get; set; }
+    public bool ThumbnailView { get; set; }
 }

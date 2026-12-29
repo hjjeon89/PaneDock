@@ -17,6 +17,11 @@ internal static class UpdateHistoryCatalog
 
     internal static IReadOnlyList<BuiltInReleaseEntry> Entries { get; } =
     [
+        new(new Version(1, 5, 0), "2026-12-29",
+            "• 멀티컬러 벡터 아이콘 세트 적용, 창 크기에 따른 반응형 툴바·레이아웃 콤보박스 전환 및 다운로드 폴더 고정 버튼 추가\n" +
+            "• Windows 탐색기 스타일 '날짜별 그룹 보기(폴더·파일 통합)', '썸네일(격자) 보기' 및 상시 '숨김 파일 표시(Ctrl+H)' 버튼·반투명 표시 추가\n" +
+            "• ZIP 압축·해제(폴더별/현재 폴더/반대쪽 패널) 및 Alt+P ZIP 내부 미리보기 지원\n" +
+            "• 하위 폴더 용량 점유율 막대 시각화(클릭 이동), 중복 파일 찾기(SHA-256), 파일 내용 검색(Grep · Ctrl+Shift+F), 일괄 변경(정규식·날짜·연번), 미리보기(JSON 정렬·Tail·SHA-256) 추가"),
         new(new Version(1, 4, 0), "2026-12-28",
             "• 즐겨찾기에 등록된 폴더 탭 머리글에 ★ 표시 및 탭 우클릭 즐겨찾기 추가/해제, 탭 잠금(🔒)·닫은 탭 복원(Ctrl+Shift+T) 추가\n" +
             "• Git 저장소 폴더에서 상단 '⑂ Git ▾' 메뉴 및 패널 브랜치 배지 클릭으로 Commit, Push, Pull, Fetch, Revert, Clean up, Switch/Checkout, Stash 등 실행 지원 (TortoiseGit 우선 / Git CLI 폴백)\n" +

@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private readonly DriveChangeDetector _driveChangeDetector = new();
     private bool _driveCheckRunning;
     private readonly FolderAnalysisService _folderAnalysis = new();
+    private readonly DuplicateFileService _duplicateService = new();
     private readonly UpdateCheckService _updateCheckService = new();
     private readonly CancellationTokenSource _updateCheckCancellation = new();
     private readonly Dictionary<PaneLayout, PaneSplitRatios> _layoutRatios = [];
@@ -55,6 +56,16 @@ public partial class MainWindow : Window
     private bool _compareDifferencesOnly;
     private bool _updatingCompareControls;
     private bool _updatingLayoutControls;
+    private bool _zipOperationRunning;
+    private string? _previewArchivePath;
+    private bool _analyzingCurrentFolder;
+    private string? _currentFolderAnalysisTarget;
+    private CancellationTokenSource? _duplicateCancellation;
+    private int _duplicateScanGeneration;
+    private System.Collections.ObjectModel.ObservableCollection<DuplicateFileItem> _duplicateItems = [];
+    private string? _previewHashTargetPath;
+    private bool _updatingPreviewOptionToggles;
+    private bool _previewOperationRunning;
     private readonly Version _appVersion;
     private readonly GitEnvironmentInfo _gitEnvironment =
         GitCommandService.DetectEnvironment(ReadTortoiseGitProcPathFromRegistry);
@@ -92,6 +103,12 @@ public partial class MainWindow : Window
         if (e.Key == Key.Escape && ProfilesPopup.IsOpen)
         {
             ProfilesPopup.IsOpen = false;
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape && FolderBreakdownPopup.IsOpen)
+        {
+            FolderBreakdownPopup.IsOpen = false;
             e.Handled = true;
             return;
         }
@@ -215,6 +232,16 @@ public partial class MainWindow : Window
             pane.NavigateTo(path);
             SearchPopup.IsOpen = false;
         };
+        SearchPanel.PreviewFileRequested += filePath =>
+        {
+            var pane = _activePane ?? _panes[0];
+            var folder = Path.GetDirectoryName(filePath);
+            if (!string.IsNullOrWhiteSpace(folder))
+                pane.NavigateTo(folder);
+            SearchPopup.IsOpen = false;
+            PreviewToggleButton.IsChecked = true;
+            _ = PreviewSpecificFileAsync(filePath);
+        };
         SearchPanel.FileLocationsChanged += folders =>
         {
             foreach (var explorerPane in _panes)
@@ -244,6 +271,7 @@ public partial class MainWindow : Window
                     GlobalSearchBox.SelectAll();
                 }
             };
+            pane.ContentSearchRequested += (_, _) => OpenContentSearch();
             pane.SessionChanged += (_, _) =>
             {
                 if (ReferenceEquals(_activePane, pane))
@@ -332,6 +360,8 @@ public partial class MainWindow : Window
             _driveCheckTimer.Stop();
             _folderAnalysisGeneration++;
             _folderAnalysisCancellation?.Cancel();
+            _duplicateScanGeneration++;
+            _duplicateCancellation?.Cancel();
             _previewGeneration++;
             _previewCancellation?.Cancel();
             _sessionSaveTimer.Stop();
@@ -1559,19 +1589,35 @@ public partial class MainWindow : Window
         _folderAnalysisGeneration++;
         _folderAnalysisCancellation?.Cancel();
         FolderBreakdownGrid.ItemsSource = null;
+        DiskUsageList.ItemsSource = null;
+        DiskUsageEmptyText.Visibility = Visibility.Visible;
 
         if (selected.Length == 0)
         {
-            FolderSummaryButton.IsEnabled = false;
-            FolderSummaryText.Text = "폴더를 선택하면 파일 수·용량 계산";
-            FolderBreakdownStatus.Text = "분석할 폴더를 선택하세요.";
-            FolderBreakdownPopup.IsOpen = false;
+            var canAnalyzeCurrent = !ExplorerLocations.IsThisPc(_activePane.CurrentPath);
+            FolderSummaryButton.IsEnabled = canAnalyzeCurrent;
+            FolderSummaryText.Text = canAnalyzeCurrent
+                ? "현재 폴더 용량 분석"
+                : "폴더를 선택하면 파일 수·용량 계산";
+            FolderBreakdownStatus.Text = canAnalyzeCurrent
+                ? "버튼을 클릭하면 현재 폴더의 하위 폴더별 용량 점유율을 분석합니다."
+                : "분석할 폴더를 선택하세요.";
+            DiskUsageEmptyText.Text = FolderBreakdownStatus.Text;
+            if (!force)
+            {
+                _analyzingCurrentFolder = false;
+                _currentFolderAnalysisTarget = null;
+                FolderBreakdownPopup.IsOpen = false;
+            }
             return;
         }
 
+        _analyzingCurrentFolder = false;
+        _currentFolderAnalysisTarget = null;
         FolderSummaryButton.IsEnabled = true;
         FolderSummaryText.Text = $"{selected.Length:N0}개 폴더 · 계산 대기…";
         FolderBreakdownStatus.Text = $"{selected.Length:N0}개 폴더 분석을 준비 중입니다.";
+        DiskUsageEmptyText.Text = FolderBreakdownStatus.Text;
         _folderAnalysisTimer.Start();
     }
 
@@ -1596,11 +1642,28 @@ public partial class MainWindow : Window
 
         try
         {
+            if (selected.Length == 1)
+            {
+                var usage = await _folderAnalysis.AnalyzeDiskUsageAsync(selected[0], progress, cancellation.Token);
+                if (usage is null || _closing || generation != _folderAnalysisGeneration)
+                    return;
+                finished = true;
+
+                ApplyDiskUsageReport(usage, isCurrentFolder: false);
+                return;
+            }
+
             var report = await _folderAnalysis.AnalyzeForUiAsync(selected, progress, cancellation.Token);
             if (report is null || _closing || generation != _folderAnalysisGeneration)
                 return;
             finished = true;
 
+            var bars = FolderAnalysisService.BuildUsageBarsFromRoots(report);
+            DiskUsageList.ItemsSource = bars;
+            DiskUsageEmptyText.Visibility = bars.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            if (bars.Count == 0)
+                DiskUsageEmptyText.Text = "표시할 항목이 없습니다.";
+            FolderBreakdownTitle.Text = $"선택 폴더 용량 점유율 ({report.Roots.Count:N0}개)";
             FolderBreakdownGrid.ItemsSource = report.Roots;
             FolderSummaryText.Text = $"{report.Roots.Count:N0}개 · "
                 + $"파일 {report.TotalFiles:N0} · 하위 폴더 {report.TotalSubfolders:N0} · "
@@ -1636,6 +1699,100 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task AnalyzeCurrentFolderDiskUsageAsync(string folderPath)
+    {
+        if (_closing || ExplorerLocations.IsThisPc(folderPath))
+            return;
+
+        _folderAnalysisTimer.Stop();
+        var generation = ++_folderAnalysisGeneration;
+        _folderAnalysisCancellation?.Cancel();
+        var cancellation = new CancellationTokenSource();
+        _folderAnalysisCancellation = cancellation;
+        _analyzingCurrentFolder = true;
+        _currentFolderAnalysisTarget = folderPath;
+
+        DiskUsageList.ItemsSource = null;
+        FolderBreakdownGrid.ItemsSource = null;
+        DiskUsageEmptyText.Text = "현재 폴더 용량 점유율을 분석하고 있습니다…";
+        DiskUsageEmptyText.Visibility = Visibility.Visible;
+        FolderBreakdownTitle.Text = $"용량 점유율 · {PinnedFolderService.GetDisplayName(folderPath)}";
+        FolderSummaryText.Text = "현재 폴더 · 계산 중…";
+        FolderBreakdownStatus.Text = $"분석 중: {folderPath}";
+
+        var finished = false;
+        var progress = new Progress<FolderAnalysisProgress>(update =>
+        {
+            if (_closing || finished || generation != _folderAnalysisGeneration)
+                return;
+            FolderSummaryText.Text = "현재 폴더 · 계산 중…";
+            FolderBreakdownStatus.Text = $"분석 중: {update.CurrentFolder} · "
+                + $"파일 {update.Files:N0}개 · {FolderAnalysisItem.FormatSize(update.Bytes)}";
+        });
+
+        try
+        {
+            var usage = await _folderAnalysis.AnalyzeDiskUsageAsync(folderPath, progress, cancellation.Token);
+            if (usage is null || _closing || generation != _folderAnalysisGeneration)
+                return;
+            finished = true;
+            ApplyDiskUsageReport(usage, isCurrentFolder: true);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!_closing && generation == _folderAnalysisGeneration)
+                FolderBreakdownStatus.Text = "폴더 분석이 취소됐습니다.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                   or ArgumentException or NotSupportedException)
+        {
+            if (!_closing && generation == _folderAnalysisGeneration)
+            {
+                FolderSummaryText.Text = "폴더 분석 실패 · 클릭해 확인";
+                FolderBreakdownStatus.Text = "분석 실패: " + ex.Message;
+            }
+        }
+        finally
+        {
+            finished = true;
+            if (ReferenceEquals(_folderAnalysisCancellation, cancellation))
+                _folderAnalysisCancellation = null;
+            cancellation.Dispose();
+        }
+    }
+
+    private void ApplyDiskUsageReport(FolderDiskUsageReport usage, bool isCurrentFolder)
+    {
+        FolderBreakdownTitle.Text = $"용량 점유율 · {PinnedFolderService.GetDisplayName(usage.TargetPath)}";
+        DiskUsageList.ItemsSource = usage.Items;
+        DiskUsageEmptyText.Visibility = usage.Items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (usage.Items.Count == 0)
+            DiskUsageEmptyText.Text = usage.Error ?? "하위 항목이 없는 빈 폴더입니다.";
+
+        FolderBreakdownGrid.ItemsSource = new[]
+        {
+            new FolderAnalysisItem(
+                usage.TargetPath,
+                usage.TotalFiles,
+                usage.TotalSubfolders,
+                usage.TotalBytes,
+                usage.SkippedFolders,
+                usage.Error)
+        };
+
+        var prefix = isCurrentFolder ? "현재 폴더" : "1개";
+        FolderSummaryText.Text = $"{prefix} · "
+            + $"파일 {usage.TotalFiles:N0} · 하위 폴더 {usage.TotalSubfolders:N0} · "
+            + FolderAnalysisItem.FormatSize(usage.TotalBytes);
+
+        FolderBreakdownStatus.Text = usage.Error is not null
+            ? $"오류: {usage.Error}"
+            : $"합계: 파일 {usage.TotalFiles:N0}개, 하위 폴더 {usage.TotalSubfolders:N0}개, "
+              + $"총용량 {FolderAnalysisItem.FormatSize(usage.TotalBytes)}"
+              + (usage.SkippedFolders > 0 ? $" · 접근 불가/링크 {usage.SkippedFolders}개 건너뜀" : "")
+              + " · 폴더 막대를 클릭하면 해당 폴더로 이동합니다.";
+    }
+
     private void FolderSummary_Click(object sender, RoutedEventArgs e)
     {
         if (SearchPanel.IsDeletionRunning) return;
@@ -1654,12 +1811,54 @@ public partial class MainWindow : Window
         _ = Dispatcher.BeginInvoke(() =>
         {
             if (!_closing && FolderSummaryButton.IsEnabled && !SearchPanel.IsDeletionRunning)
+            {
                 FolderBreakdownPopup.IsOpen = true;
+                if (_folderAnalysisTargets.Count == 0
+                    && _activePane is not null
+                    && !ExplorerLocations.IsThisPc(_activePane.CurrentPath))
+                {
+                    _ = AnalyzeCurrentFolderDiskUsageAsync(_activePane.CurrentPath);
+                }
+            }
         }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
-    private void FolderSummaryRefresh_Click(object sender, RoutedEventArgs e) =>
-        UpdateFolderSummarySelection(force: true);
+    private void AnalyzeCurrentFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activePane is not null && !ExplorerLocations.IsThisPc(_activePane.CurrentPath))
+            _ = AnalyzeCurrentFolderDiskUsageAsync(_activePane.CurrentPath);
+    }
+
+    private void FolderBreakdownClose_Click(object sender, RoutedEventArgs e) =>
+        FolderBreakdownPopup.IsOpen = false;
+
+    private void FolderSummaryRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        if (_analyzingCurrentFolder && !string.IsNullOrWhiteSpace(_currentFolderAnalysisTarget))
+            _ = AnalyzeCurrentFolderDiskUsageAsync(_currentFolderAnalysisTarget);
+        else
+            UpdateFolderSummarySelection(force: true);
+    }
+
+    private void DiskUsageItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: FolderDiskUsageEntry { CanNavigate: true } entry }
+            && _activePane is not null)
+        {
+            FolderBreakdownPopup.IsOpen = false;
+            _activePane.NavigateTo(entry.Path);
+        }
+    }
+
+    private void FolderBreakdownGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (FolderBreakdownGrid.SelectedItem is FolderAnalysisItem { Error: null } item
+            && _activePane is not null)
+        {
+            FolderBreakdownPopup.IsOpen = false;
+            _activePane.NavigateTo(item.Path);
+        }
+    }
 
     private void Layout_Click(object sender, RoutedEventArgs e)
     {
@@ -1736,6 +1935,11 @@ public partial class MainWindow : Window
         BatchRenameLabel.Visibility = labelVisibility;
         BatchRenameIcon.Margin = iconMargin;
         BatchRenameButton.Padding = buttonPadding;
+
+        ZipMenuLabel.Visibility = labelVisibility;
+        ZipMenuCompactChevron.Visibility = chevronVisibility;
+        ZipMenuIcon.Margin = iconMargin;
+        ZipMenuButton.Padding = buttonPadding;
     }
 
     private void UpdateLayoutSelectionVisuals()
@@ -1865,6 +2069,22 @@ public partial class MainWindow : Window
         ResizeSearchPopup();
         SearchPopup.IsOpen = true;
         GlobalSearchBox.Focus();
+    }
+
+    private void OpenContentSearch()
+    {
+        if (SearchPanel.IsDeletionRunning)
+            return;
+        FolderBreakdownPopup.IsOpen = false;
+        BookmarksPopup.IsOpen = false;
+        GitMenuPopup.IsOpen = false;
+        ProfilesPopup.IsOpen = false;
+        ShortcutHelpPopup.IsOpen = false;
+
+        var activeFolder = (_activePane ?? _panes[0]).CurrentPath;
+        SearchPanel.PrepareContentSearchOpen(activeFolder);
+        ResizeSearchPopup();
+        SearchPopup.IsOpen = true;
     }
 
     private async void SearchPopup_Opened(object sender, EventArgs e) =>
@@ -2203,7 +2423,7 @@ public partial class MainWindow : Window
         // Popups have separate focus scopes; WPF's default inactive-selection
         // colors can make selected rows unreadable in Dark mode. Keep both
         // search results and folder analysis in sync with the active theme.
-        foreach (var grid in new[] { FolderBreakdownGrid, SearchPanel.ResultGrid })
+        foreach (var grid in new[] { FolderBreakdownGrid, DuplicateFilesGrid, SearchPanel.ResultGrid, SearchPanel.ContentResultGrid, PreviewArchiveGrid })
         {
             grid.Resources[SystemColors.HighlightBrushKey] =
                 (Brush)FindResource("SelectionBrush");
@@ -2241,9 +2461,75 @@ public partial class MainWindow : Window
             _previewGeneration++;
             _previewCancellation?.Cancel();
             _lastPreviewPath = null;
+            _previewArchivePath = null;
+            _previewHashTargetPath = null;
+            PreviewHashButton.IsEnabled = false;
+            PreviewJsonFormatToggle.Visibility = Visibility.Collapsed;
+            PreviewTailToggle.Visibility = Visibility.Collapsed;
             PreviewImage.Source = null;
             PreviewTextBox.Text = "";
+            PreviewArchiveGrid.ItemsSource = null;
+            PreviewArchiveHost.Visibility = Visibility.Collapsed;
         }
+    }
+
+    private void PreviewOptionToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_updatingPreviewOptionToggles || PreviewToggleButton.IsChecked != true)
+            return;
+
+        if (!string.IsNullOrWhiteSpace(_previewHashTargetPath))
+            _ = PreviewSpecificFileAsync(_previewHashTargetPath, resetOptions: false);
+        else
+            UpdatePreviewSelection(force: true);
+    }
+
+    private async void PreviewHash_Click(object sender, RoutedEventArgs e)
+    {
+        if (_previewOperationRunning || string.IsNullOrWhiteSpace(_previewHashTargetPath)
+            || !File.Exists(_previewHashTargetPath))
+            return;
+
+        var target = _previewHashTargetPath;
+        _previewOperationRunning = true;
+        PreviewHashButton.IsEnabled = false;
+        PreviewFooter.Text = "SHA-256 해시를 계산하는 중…";
+        PreviewFooter.Visibility = Visibility.Visible;
+        try
+        {
+            var hash = await FilePreviewService.ComputeSha256Async(target, CancellationToken.None);
+            if (_closing || !string.Equals(_previewHashTargetPath, target, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            Clipboard.SetText(hash);
+            PreviewFooter.Text = $"SHA-256 (복사됨): {hash}";
+            PreviewFooter.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.ExternalException)
+        {
+            if (!_closing)
+            {
+                PreviewFooter.Text = "SHA-256 계산 실패: " + ex.Message;
+                PreviewFooter.Visibility = Visibility.Visible;
+            }
+        }
+        finally
+        {
+            _previewOperationRunning = false;
+            if (!_closing)
+                PreviewHashButton.IsEnabled = !string.IsNullOrWhiteSpace(_previewHashTargetPath);
+        }
+    }
+
+    private async Task PreviewSpecificFileAsync(string filePath, bool resetOptions = true)
+    {
+        if (_closing || PreviewToggleButton.IsChecked != true || !File.Exists(filePath))
+            return;
+
+        var info = new FileInfo(filePath);
+        var entry = new ExplorerEntry(
+            info.FullName, info.Name, info.Extension, info.Length, info.LastWriteTime, false);
+        await LoadPreviewForEntryAsync(entry, force: true, resetOptions: resetOptions);
     }
 
     private async void UpdatePreviewSelection(bool force = false)
@@ -2270,21 +2556,39 @@ public partial class MainWindow : Window
             return;
         }
 
+        await LoadPreviewForEntryAsync(entry, force: force, resetOptions: !force || !string.Equals(_lastPreviewPath, entry.FullPath, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task LoadPreviewForEntryAsync(ExplorerEntry entry, bool force, bool resetOptions)
+    {
         if (!force && string.Equals(_lastPreviewPath, entry.FullPath, StringComparison.OrdinalIgnoreCase))
             return;
 
+        if (resetOptions)
+        {
+            _updatingPreviewOptionToggles = true;
+            PreviewJsonFormatToggle.IsChecked = false;
+            PreviewTailToggle.IsChecked = false;
+            _updatingPreviewOptionToggles = false;
+        }
+
         _lastPreviewPath = entry.FullPath;
+        _previewHashTargetPath = entry.FullPath;
+        PreviewHashButton.IsEnabled = !_previewOperationRunning;
+        var tailMode = PreviewTailToggle.IsChecked == true;
+        var prettyJson = PreviewJsonFormatToggle.IsChecked == true;
         var generation = ++_previewGeneration;
         _previewCancellation?.Cancel();
         _previewCancellation?.Dispose();
         var cts = new CancellationTokenSource();
         _previewCancellation = cts;
 
-        ShowPreviewMessage(entry.Name, $"{entry.DisplaySize} · 불러오는 중…", "미리보기를 읽고 있습니다…");
+        ShowPreviewMessage(entry.Name, $"{entry.DisplaySize} · 불러오는 중…", "미리보기를 읽고 있습니다…", preserveHashTarget: true);
 
         try
         {
-            var preview = await FilePreviewService.LoadPreviewAsync(entry.FullPath, cts.Token);
+            var preview = await FilePreviewService.LoadPreviewAsync(
+                entry.FullPath, cts.Token, tailMode: tailMode, prettyPrintJson: prettyJson);
             if (_closing || generation != _previewGeneration || cts.Token.IsCancellationRequested)
                 return;
 
@@ -2294,23 +2598,59 @@ public partial class MainWindow : Window
             PreviewTitle.Text = preview.FileName;
             PreviewMeta.Text = meta;
             PreviewTitle.ToolTip = preview.FilePath;
+            _previewHashTargetPath = preview.FilePath;
+            PreviewHashButton.IsEnabled = !_previewOperationRunning;
 
             if (preview.Kind == FilePreviewKind.Text)
             {
+                _previewArchivePath = null;
+                PreviewArchiveGrid.ItemsSource = null;
+                PreviewArchiveHost.Visibility = Visibility.Collapsed;
                 PreviewImage.Source = null;
                 PreviewImageHost.Visibility = Visibility.Collapsed;
                 PreviewMessage.Visibility = Visibility.Collapsed;
+                PreviewJsonFormatToggle.Visibility = preview.CanPrettyPrintJson ? Visibility.Visible : Visibility.Collapsed;
+                PreviewTailToggle.Visibility = preview.IsTruncated ? Visibility.Visible : Visibility.Collapsed;
                 PreviewTextBox.Text = preview.TextContent ?? "";
                 PreviewTextBox.Visibility = Visibility.Visible;
                 PreviewFooter.Text = preview.IsTruncated
-                    ? $"※ 대용량 파일이므로 앞 {FilePreviewService.MaxTextPreviewBytes / 1024:N0} KB만 표시합니다."
+                    ? (preview.IsTailMode
+                        ? $"※ 대용량 파일의 마지막 {FilePreviewService.MaxTextPreviewBytes / 1024:N0} KB를 표시합니다."
+                        : $"※ 대용량 파일이므로 앞 {FilePreviewService.MaxTextPreviewBytes / 1024:N0} KB만 표시합니다.")
                     : "";
                 PreviewFooter.Visibility = preview.IsTruncated ? Visibility.Visible : Visibility.Collapsed;
                 return;
             }
 
+            PreviewJsonFormatToggle.Visibility = Visibility.Collapsed;
+            PreviewTailToggle.Visibility = Visibility.Collapsed;
+
+            if (preview.Kind == FilePreviewKind.Archive && preview.ArchiveSummary is { } archive)
+            {
+                _previewArchivePath = preview.FilePath;
+                PreviewTextBox.Visibility = Visibility.Collapsed;
+                PreviewTextBox.Text = "";
+                PreviewImage.Source = null;
+                PreviewImageHost.Visibility = Visibility.Collapsed;
+                PreviewMessage.Visibility = Visibility.Collapsed;
+                PreviewArchiveSummary.Text =
+                    $"파일 {archive.FileCount:N0}개 · 폴더 {archive.DirectoryCount:N0}개 · " +
+                    $"{FolderAnalysisItem.FormatSize(archive.TotalUncompressedBytes)} → " +
+                    $"{FolderAnalysisItem.FormatSize(archive.TotalCompressedBytes)} ({archive.CompressionPercent}% 절감)";
+                PreviewArchiveGrid.ItemsSource = archive.Entries;
+                PreviewArchiveHost.Visibility = Visibility.Visible;
+                PreviewFooter.Text = archive.IsTruncated
+                    ? "※ 항목이 많아 처음 500개만 표시합니다."
+                    : "";
+                PreviewFooter.Visibility = archive.IsTruncated ? Visibility.Visible : Visibility.Collapsed;
+                return;
+            }
+
             if (preview.Kind == FilePreviewKind.Image)
             {
+                _previewArchivePath = null;
+                PreviewArchiveGrid.ItemsSource = null;
+                PreviewArchiveHost.Visibility = Visibility.Collapsed;
                 var bitmap = await Task.Run(() =>
                 {
                     cts.Token.ThrowIfCancellationRequested();
@@ -2336,7 +2676,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            ShowPreviewMessage(preview.FileName, meta, preview.Message ?? "미리보기를 표시할 수 없습니다.");
+            ShowPreviewMessage(preview.FileName, meta, preview.Message ?? "미리보기를 표시할 수 없습니다.", preserveHashTarget: true);
         }
         catch (OperationCanceledException)
         {
@@ -2350,8 +2690,18 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowPreviewMessage(string title, string meta, string message)
+    private void ShowPreviewMessage(string title, string meta, string message, bool preserveHashTarget = false)
     {
+        _previewArchivePath = null;
+        if (!preserveHashTarget)
+        {
+            _previewHashTargetPath = null;
+            PreviewHashButton.IsEnabled = false;
+            PreviewJsonFormatToggle.Visibility = Visibility.Collapsed;
+            PreviewTailToggle.Visibility = Visibility.Collapsed;
+        }
+        PreviewArchiveGrid.ItemsSource = null;
+        PreviewArchiveHost.Visibility = Visibility.Collapsed;
         PreviewTitle.Text = title;
         PreviewMeta.Text = meta;
         PreviewTextBox.Visibility = Visibility.Collapsed;
@@ -2361,5 +2711,380 @@ public partial class MainWindow : Window
         PreviewFooter.Visibility = Visibility.Collapsed;
         PreviewMessage.Text = message;
         PreviewMessage.Visibility = Visibility.Visible;
+    }
+
+    private async void DuplicateScan_Click(object sender, RoutedEventArgs e)
+    {
+        var pane = _activePane ?? _panes[0];
+        var target = pane.CurrentPath;
+        if (ExplorerLocations.IsThisPc(target) || !Directory.Exists(target))
+        {
+            DuplicateSummaryText.Text = "실제 폴더를 연 상태에서 중복 파일 스캔을 실행하세요.";
+            return;
+        }
+
+        _duplicateCancellation?.Cancel();
+        _duplicateCancellation?.Dispose();
+        var cts = new CancellationTokenSource();
+        _duplicateCancellation = cts;
+        var generation = ++_duplicateScanGeneration;
+
+        _duplicateItems = [];
+        DuplicateFilesGrid.ItemsSource = _duplicateItems;
+        DuplicateScanButton.IsEnabled = false;
+        DuplicateCancelButton.IsEnabled = true;
+        DuplicateDeleteButton.IsEnabled = false;
+        DuplicateSummaryText.Text = $"중복 파일 스캔 시작: {target}";
+
+        var progress = new Progress<DuplicateScanProgress>(update =>
+        {
+            if (_closing || generation != _duplicateScanGeneration)
+                return;
+            DuplicateSummaryText.Text =
+                $"{update.Stage} · 파일 {update.FilesScanned:N0}개 확인"
+                + (update.CandidatesChecked > 0 ? $" · 해시 {update.CandidatesChecked:N0}건" : "");
+        });
+
+        try
+        {
+            var report = await _duplicateService.ScanAsync(target, includeSubdirectories: true, progress, cts.Token);
+            if (_closing || generation != _duplicateScanGeneration)
+                return;
+
+            if (report.Error is not null)
+            {
+                DuplicateSummaryText.Text = report.Error;
+                return;
+            }
+
+            foreach (var group in report.Groups)
+            {
+                foreach (var item in group.Files)
+                {
+                    item.PropertyChanged += (_, _) => UpdateDuplicateDeleteButtonState();
+                    _duplicateItems.Add(item);
+                }
+            }
+
+            UpdateDuplicateDeleteButtonState();
+            DuplicateSummaryText.Text = report.Groups.Count == 0
+                ? $"스캔 완료: {report.FilesScanned:N0}개 파일 중 중복 없음"
+                : $"중복 {report.Groups.Count:N0}개 그룹 ({_duplicateItems.Count:N0}개 파일) · 절약 가능 {FolderAnalysisItem.FormatSize(report.TotalWastedBytes)}";
+        }
+        catch (OperationCanceledException)
+        {
+            if (!_closing && generation == _duplicateScanGeneration)
+                DuplicateSummaryText.Text = "중복 파일 스캔이 중지되었습니다.";
+        }
+        finally
+        {
+            if (ReferenceEquals(_duplicateCancellation, cts))
+            {
+                _duplicateCancellation = null;
+                DuplicateScanButton.IsEnabled = true;
+                DuplicateCancelButton.IsEnabled = false;
+            }
+            cts.Dispose();
+        }
+    }
+
+    private void DuplicateCancel_Click(object sender, RoutedEventArgs e)
+    {
+        _duplicateScanGeneration++;
+        _duplicateCancellation?.Cancel();
+    }
+
+    private void DuplicateFilesGrid_CurrentCellChanged(object? sender, EventArgs e)
+    {
+        DuplicateFilesGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        UpdateDuplicateDeleteButtonState();
+    }
+
+    private void UpdateDuplicateDeleteButtonState()
+    {
+        var checkedItems = _duplicateItems.Where(item => item.IsChecked).ToArray();
+        DuplicateDeleteButton.IsEnabled = checkedItems.Length > 0;
+        if (checkedItems.Length > 0)
+        {
+            var totalBytes = checkedItems.Sum(item => item.Size);
+            DuplicateDeleteButton.Content =
+                $"선택 {checkedItems.Length:N0}개 휴지통 삭제 ({FolderAnalysisItem.FormatSize(totalBytes)})";
+        }
+        else
+        {
+            DuplicateDeleteButton.Content = "선택 항목 휴지통 삭제";
+        }
+    }
+
+    private async void DuplicateDelete_Click(object sender, RoutedEventArgs e)
+    {
+        DuplicateFilesGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        var targets = _duplicateItems.Where(item => item.IsChecked && File.Exists(item.FullPath)).ToArray();
+        if (targets.Length == 0)
+            return;
+
+        var totalBytes = targets.Sum(item => item.Size);
+        var confirm = MessageBox.Show(this,
+            $"선택한 중복 파일 {targets.Length:N0}개 ({FolderAnalysisItem.FormatSize(totalBytes)})를 휴지통으로 이동하시겠습니까?",
+            "중복 파일 삭제 확인", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes)
+            return;
+
+        DuplicateDeleteButton.IsEnabled = false;
+        DuplicateScanButton.IsEnabled = false;
+        try
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            var deletedCount = 0;
+            var affectedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var folderGroup in targets.GroupBy(item => item.FolderPath, StringComparer.OrdinalIgnoreCase))
+            {
+                var paths = folderGroup.Select(item => item.FullPath).ToArray();
+                var ok = await ShellFileOperation.RunAsync(hwnd, FileCommand.Delete, folderGroup.Key, paths);
+                if (ok)
+                {
+                    affectedFolders.Add(folderGroup.Key);
+                    foreach (var item in folderGroup)
+                    {
+                        if (!File.Exists(item.FullPath))
+                        {
+                            _duplicateItems.Remove(item);
+                            deletedCount++;
+                        }
+                    }
+                }
+            }
+
+            if (affectedFolders.Count > 0)
+            {
+                var folderArray = affectedFolders.ToArray();
+                foreach (var pane in _panes)
+                    pane.RefreshLocations(folderArray);
+                UpdateFolderSummarySelection(force: true);
+            }
+
+            UpdateDuplicateDeleteButtonState();
+            DuplicateSummaryText.Text = $"{deletedCount:N0}개 중복 파일을 휴지통으로 이동했습니다.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            MessageBox.Show(this,
+                $"중복 파일 삭제 중 오류가 발생했습니다.\n\n{ex.Message}",
+                "중복 파일 삭제", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (!_closing)
+            {
+                DuplicateScanButton.IsEnabled = true;
+                UpdateDuplicateDeleteButtonState();
+            }
+        }
+    }
+
+    private void DuplicateFilesGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (DuplicateFilesGrid.SelectedItem is DuplicateFileItem item && _activePane is not null)
+        {
+            FolderBreakdownPopup.IsOpen = false;
+            _activePane.NavigateTo(item.FolderPath);
+        }
+    }
+
+    private ExplorerPane? GetZipCounterpartPane(ExplorerPane source)
+    {
+        var visibleCount = PaneLayoutInfo.GetPaneCount(_layout);
+        for (var i = 0; i < visibleCount; i++)
+        {
+            var candidate = _panes[i];
+            if (!ReferenceEquals(candidate, source)
+                && !ExplorerLocations.IsThisPc(candidate.CurrentPath))
+                return candidate;
+        }
+        return null;
+    }
+
+    private void ZipMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var pane = _activePane ?? _panes[0];
+        var currentPath = pane.CurrentPath;
+        var isRealFolder = !ExplorerLocations.IsThisPc(currentPath);
+        var selectedEntries = pane.GetSelectedEntries();
+        var selectedZips = selectedEntries
+            .Where(entry => !entry.IsDirectory && ZipArchiveService.IsZipFile(entry.FullPath))
+            .Select(entry => entry.FullPath)
+            .ToArray();
+        var counterpart = GetZipCounterpartPane(pane);
+
+        var menu = new ContextMenu
+        {
+            PlacementTarget = ZipMenuButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
+        };
+
+        var compressItem = new MenuItem
+        {
+            Header = selectedEntries.Count > 0
+                ? $"선택 항목 ZIP으로 압축 ({selectedEntries.Count:N0}개)"
+                : "선택 항목 ZIP으로 압축",
+            Icon = AppIcons.Create("IconZip", 14),
+            IsEnabled = !_zipOperationRunning && isRealFolder && selectedEntries.Count > 0
+        };
+        compressItem.Click += async (_, _) =>
+            await RunZipCompressAsync(currentPath, selectedEntries.Select(entry => entry.FullPath).ToArray());
+        menu.Items.Add(compressItem);
+
+        menu.Items.Add(new Separator());
+
+        var extractSubfolderItem = new MenuItem
+        {
+            Header = selectedZips.Length > 1
+                ? $"폴더에 각각 압축 풀기 ({selectedZips.Length:N0}개)"
+                : "폴더에 압축 풀기",
+            Icon = AppIcons.Create("IconFolderOpen", 14),
+            IsEnabled = !_zipOperationRunning && isRealFolder && selectedZips.Length > 0
+        };
+        extractSubfolderItem.Click += async (_, _) =>
+            await RunZipExtractAsync(selectedZips, currentPath, createSubfolder: true);
+        menu.Items.Add(extractSubfolderItem);
+
+        var extractHereItem = new MenuItem
+        {
+            Header = "여기에 압축 풀기 (기존 파일 보존)",
+            Icon = AppIcons.Create("IconFolder", 14),
+            IsEnabled = !_zipOperationRunning && isRealFolder && selectedZips.Length > 0
+        };
+        extractHereItem.Click += async (_, _) =>
+            await RunZipExtractAsync(selectedZips, currentPath, createSubfolder: false);
+        menu.Items.Add(extractHereItem);
+
+        if (counterpart is not null)
+        {
+            var extractOtherItem = new MenuItem
+            {
+                Header = $"반대쪽 패널(PANE {counterpart.Number})로 압축 풀기",
+                Icon = AppIcons.Create("IconSendTo", 14),
+                IsEnabled = !_zipOperationRunning && selectedZips.Length > 0
+            };
+            extractOtherItem.Click += async (_, _) =>
+                await RunZipExtractAsync(selectedZips, counterpart.CurrentPath, createSubfolder: true);
+            menu.Items.Add(extractOtherItem);
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private async void PreviewExtractSubfolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_previewArchivePath))
+            return;
+        var destDir = Path.GetDirectoryName(_previewArchivePath);
+        if (!string.IsNullOrWhiteSpace(destDir))
+            await RunZipExtractAsync([_previewArchivePath], destDir, createSubfolder: true);
+    }
+
+    private async void PreviewExtractHere_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_previewArchivePath))
+            return;
+        var destDir = Path.GetDirectoryName(_previewArchivePath);
+        if (!string.IsNullOrWhiteSpace(destDir))
+            await RunZipExtractAsync([_previewArchivePath], destDir, createSubfolder: false);
+    }
+
+    private async Task RunZipCompressAsync(string destinationDirectory, IReadOnlyList<string> sourcePaths)
+    {
+        if (_zipOperationRunning || sourcePaths.Count == 0)
+            return;
+
+        _zipOperationRunning = true;
+        ZipMenuButton.IsEnabled = false;
+        UpdateActivityText("ZIP 압축 중…");
+        try
+        {
+            var destZip = ZipArchiveService.SuggestArchivePath(sourcePaths, destinationDirectory);
+            var result = await ZipArchiveService.CompressAsync(sourcePaths, destZip);
+            if (_closing)
+                return;
+
+            foreach (var pane in _panes)
+                pane.RefreshLocations([destinationDirectory]);
+
+            if (result.Succeeded)
+            {
+                var skippedSuffix = result.SkippedCount > 0 ? $" · 건너뜀 {result.SkippedCount:N0}개" : "";
+                UpdateActivityText($"ZIP 압축 완료: {Path.GetFileName(result.OutputPath)} ({result.ProcessedCount:N0}개 파일{skippedSuffix})");
+            }
+            else
+            {
+                UpdateActivityText("ZIP 압축 실패");
+                MessageBox.Show(this,
+                    $"ZIP 압축 중 오류가 발생했습니다.\n\n{result.Error}",
+                    "PaneDock ZIP 압축", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        finally
+        {
+            _zipOperationRunning = false;
+            if (!_closing)
+                ZipMenuButton.IsEnabled = true;
+        }
+    }
+
+    private async Task RunZipExtractAsync(
+        IReadOnlyList<string> archivePaths, string destinationDirectory, bool createSubfolder)
+    {
+        if (_zipOperationRunning || archivePaths.Count == 0)
+            return;
+
+        _zipOperationRunning = true;
+        ZipMenuButton.IsEnabled = false;
+        UpdateActivityText("ZIP 압축 푸는 중…");
+        try
+        {
+            var totalProcessed = 0;
+            string? lastOutput = null;
+            string? error = null;
+
+            foreach (var archivePath in archivePaths)
+            {
+                var result = await ZipArchiveService.ExtractAsync(archivePath, destinationDirectory, createSubfolder);
+                if (!result.Succeeded)
+                {
+                    error = result.Error;
+                    break;
+                }
+                totalProcessed += result.ProcessedCount;
+                lastOutput = result.OutputPath;
+            }
+
+            if (_closing)
+                return;
+
+            foreach (var pane in _panes)
+                pane.RefreshLocations([destinationDirectory]);
+
+            if (error is null)
+            {
+                var targetLabel = archivePaths.Count == 1 && lastOutput is not null
+                    ? Path.GetFileName(Path.TrimEndingDirectorySeparator(lastOutput))
+                    : $"{archivePaths.Count:N0}개 압축 파일";
+                UpdateActivityText($"압축 풀기 완료: {targetLabel} ({totalProcessed:N0}개 항목)");
+            }
+            else
+            {
+                UpdateActivityText("압축 풀기 실패");
+                MessageBox.Show(this,
+                    $"ZIP 압축을 푸는 중 오류가 발생했습니다.\n\n{error}",
+                    "PaneDock ZIP 압축 풀기", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        finally
+        {
+            _zipOperationRunning = false;
+            if (!_closing)
+                ZipMenuButton.IsEnabled = true;
+        }
     }
 }

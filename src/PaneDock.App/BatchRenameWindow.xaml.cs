@@ -112,6 +112,11 @@ public partial class BatchRenameWindow : Window
     {
         if (ExtensionBox is not null)
             ExtensionBox.IsEnabled = ChangeExtensionBox?.IsChecked == true;
+        var numbering = AddNumberingBox?.IsChecked == true;
+        if (NumberStartBox is not null)
+            NumberStartBox.IsEnabled = numbering;
+        if (NumberDigitsBox is not null)
+            NumberDigitsBox.IsEnabled = numbering;
         InvalidatePreview();
     }
 
@@ -123,9 +128,23 @@ public partial class BatchRenameWindow : Window
         if (PreviewGrid is not null) PreviewGrid.ItemsSource = null;
     }
 
-    private BatchRenameOptions GetOptions() => new(
-        FindBox.Text, ReplaceBox.Text, PrefixBox.Text, SuffixBox.Text,
-        ChangeExtensionBox.IsChecked == true, ExtensionBox.Text);
+    private BatchRenameOptions GetOptions()
+    {
+        var start = int.TryParse(NumberStartBox.Text, out var parsedStart) ? parsedStart : 1;
+        var digits = int.TryParse(NumberDigitsBox.Text, out var parsedDigits) ? parsedDigits : 3;
+        return new BatchRenameOptions(
+            FindBox.Text,
+            ReplaceBox.Text,
+            PrefixBox.Text,
+            SuffixBox.Text,
+            ChangeExtensionBox.IsChecked == true,
+            ExtensionBox.Text,
+            UseRegexBox.IsChecked == true,
+            DatePrefixBox.IsChecked == true,
+            AddNumberingBox.IsChecked == true,
+            start,
+            digits);
+    }
 
     private async void Preview_Click(object sender, RoutedEventArgs e)
     {
@@ -254,6 +273,12 @@ public partial class BatchRenameWindow : Window
         SuffixBox.IsEnabled = !busy;
         ChangeExtensionBox.IsEnabled = !busy;
         ExtensionBox.IsEnabled = !busy && ChangeExtensionBox.IsChecked == true;
+        UseRegexBox.IsEnabled = !busy;
+        DatePrefixBox.IsEnabled = !busy;
+        AddNumberingBox.IsEnabled = !busy;
+        var numbering = !busy && AddNumberingBox.IsChecked == true;
+        NumberStartBox.IsEnabled = numbering;
+        NumberDigitsBox.IsEnabled = numbering;
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => _cancellation?.Cancel();

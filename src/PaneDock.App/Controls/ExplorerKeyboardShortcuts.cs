@@ -12,6 +12,8 @@ internal enum ExplorerShortcutAction
     EditAddress,
     Filter,
     GlobalSearch,
+    ContentSearch,
+    ToggleHiddenFiles,
     NewTab,
     CloseTab,
     ReopenClosedTab,
@@ -97,6 +99,9 @@ internal static class ExplorerKeyboardShortcuts
             (ModifierKeys.Control, Key.L) or (ModifierKeys.Alt, Key.D) or
                 (ModifierKeys.None, Key.F4) => ExplorerShortcutAction.EditAddress,
             (ModifierKeys.Control, Key.F) => ExplorerShortcutAction.Filter,
+            (ModifierKeys.Control | ModifierKeys.Shift, Key.F) =>
+                ExplorerShortcutAction.ContentSearch,
+            (ModifierKeys.Control, Key.H) => ExplorerShortcutAction.ToggleHiddenFiles,
             (ModifierKeys.Control, Key.E) or (ModifierKeys.None, Key.F3) =>
                 ExplorerShortcutAction.GlobalSearch,
             (ModifierKeys.Control, Key.T) => ExplorerShortcutAction.NewTab,

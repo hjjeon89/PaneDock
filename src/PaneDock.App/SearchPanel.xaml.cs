@@ -22,13 +22,16 @@ public partial class SearchPanel : UserControl
 {
     private readonly FileSearchService _service = new();
     private readonly EverythingIndexedSearchService _indexed = new();
+    private readonly ContentSearchService _contentSearch = new();
     private readonly ObservableCollection<FileSearchResult> _results = [];
+    private readonly ObservableCollection<ContentSearchMatch> _contentResults = [];
     private string _currentFolder = ExplorerLocations.ThisPc;
     private readonly DispatcherTimer _typingDelay = new()
     {
         Interval = TimeSpan.FromMilliseconds(230)
     };
     private CancellationTokenSource? _cancellation;
+    private CancellationTokenSource? _contentCancellation;
     private bool _indexReady;
     private string _indexUnavailableMessage = "Everything 인덱스 연결 확인 중…";
     private bool _closing;
@@ -37,9 +40,11 @@ public partial class SearchPanel : UserControl
     private bool _wpfContextMenuOpen;
     private bool _shellMenuOpen;
     private int _searchGeneration;
+    private int _contentSearchGeneration;
     private int _activationGeneration;
 
     public event Action<string>? NavigateRequested;
+    public event Action<string>? PreviewFileRequested;
     public event Action<string[]>? FileLocationsChanged;
     public event Action<bool>? DeletionBusyChanged;
     public event Action<bool>? PopupStayOpenChanged;
@@ -54,6 +59,7 @@ public partial class SearchPanel : UserControl
         RootBox.Text = "";
         CurrentFolderButton.IsEnabled = false;
         ResultGrid.ItemsSource = _results;
+        ContentResultGrid.ItemsSource = _contentResults;
         _typingDelay.Tick += async (_, _) =>
         {
             _typingDelay.Stop();
@@ -70,7 +76,25 @@ public partial class SearchPanel : UserControl
         RecursiveBox.IsChecked = true;
         CurrentFolderButton.IsEnabled = !ExplorerLocations.IsThisPc(currentFolder)
             && !string.IsNullOrWhiteSpace(currentFolder);
+        if (!ExplorerLocations.IsThisPc(currentFolder) && !string.IsNullOrWhiteSpace(currentFolder))
+            ContentRootBox.Text = currentFolder;
+        if (SearchModeTabs is not null)
+            SearchModeTabs.SelectedIndex = 0;
         SetQuery(query);
+    }
+
+    public void PrepareContentSearchOpen(string currentFolder)
+    {
+        _currentFolder = currentFolder;
+        if (!ExplorerLocations.IsThisPc(currentFolder) && !string.IsNullOrWhiteSpace(currentFolder))
+            ContentRootBox.Text = currentFolder;
+        if (SearchModeTabs is not null)
+            SearchModeTabs.SelectedIndex = 1;
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            ContentQueryBox.Focus();
+            ContentQueryBox.SelectAll();
+        }, DispatcherPriority.Input);
     }
 
     public void SetQuery(string query) => QueryBox.Text = query;
@@ -114,6 +138,8 @@ public partial class SearchPanel : UserControl
         _typingDelay.Stop();
         _searchGeneration++;
         _cancellation?.Cancel();
+        _contentSearchGeneration++;
+        _contentCancellation?.Cancel();
     }
 
     public void Shutdown()
@@ -123,6 +149,8 @@ public partial class SearchPanel : UserControl
         _typingDelay.Stop();
         _searchGeneration++;
         _cancellation?.Cancel();
+        _contentSearchGeneration++;
+        _contentCancellation?.Cancel();
     }
 
     private void CloseSearch_Click(object sender, RoutedEventArgs e)
@@ -158,6 +186,7 @@ public partial class SearchPanel : UserControl
         if (string.IsNullOrWhiteSpace(QueryBox.Text))
         {
             ResultGrid.ItemsSource = _results;
+        ContentResultGrid.ItemsSource = _contentResults;
             _results.Clear();
             StatusText.Text = "찾을 파일명이나 폴더명 검색어를 입력하세요.";
             return;
@@ -212,6 +241,7 @@ public partial class SearchPanel : UserControl
         var clock = Stopwatch.StartNew();
         _results.Clear();
         ResultGrid.ItemsSource = _results;
+        ContentResultGrid.ItemsSource = _contentResults;
         UpdateSelectionState();
         SearchButton.IsEnabled = usingIndex;
         CancelButton.IsEnabled = true;
@@ -736,5 +766,130 @@ public partial class SearchPanel : UserControl
     {
         if (ResultGrid.SelectedItem is FileSearchResult item)
             NavigateRequested?.Invoke(item.FolderPath);
+    }
+
+    private void ContentQueryBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            _ = StartContentSearchAsync();
+        }
+    }
+
+    private async void ContentSearch_Click(object sender, RoutedEventArgs e) =>
+        await StartContentSearchAsync();
+
+    private void ContentCancel_Click(object sender, RoutedEventArgs e)
+    {
+        _contentSearchGeneration++;
+        _contentCancellation?.Cancel();
+    }
+
+    private async Task StartContentSearchAsync()
+    {
+        if (_closing || _deletionRunning)
+            return;
+
+        var query = ContentQueryBox.Text;
+        var root = ContentRootBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(root) && !ExplorerLocations.IsThisPc(_currentFolder))
+        {
+            root = _currentFolder;
+            ContentRootBox.Text = root;
+        }
+
+        _contentCancellation?.Cancel();
+        _contentCancellation?.Dispose();
+        var cts = new CancellationTokenSource();
+        _contentCancellation = cts;
+        var generation = ++_contentSearchGeneration;
+
+        _contentResults.Clear();
+        ContentSearchButton.IsEnabled = false;
+        ContentCancelButton.IsEnabled = true;
+        ContentStatusText.Text = "파일 내용을 검색하고 있습니다…";
+
+        var options = new ContentSearchOptions(
+            Query: query,
+            IncludeSubdirectories: ContentRecursiveBox.IsChecked == true,
+            MatchCase: ContentCaseBox.IsChecked == true,
+            UseRegex: ContentRegexBox.IsChecked == true,
+            ExtensionFilter: ContentExtBox.Text);
+
+        var progress = new Progress<ContentSearchProgress>(update =>
+        {
+            if (_closing || generation != _contentSearchGeneration)
+                return;
+            foreach (var match in update.NewMatches)
+                _contentResults.Add(match);
+            ContentStatusText.Text = $"검색 중… 파일 {update.FilesScanned:N0}개 확인 · 일치 {update.MatchesFound:N0}건";
+        });
+
+        try
+        {
+            var summary = await _contentSearch.SearchAsync(root, options, progress, cts.Token);
+            if (_closing || generation != _contentSearchGeneration)
+                return;
+
+            if (summary.Error is not null)
+            {
+                ContentStatusText.Text = summary.Error;
+                return;
+            }
+
+            var limitNote = summary.LimitReached ? $" (최대 {options.MaxMatches:N0}건 제한)" : "";
+            var skipNote = summary.SkippedFiles > 0 ? $" · 건너뜀 {summary.SkippedFiles:N0}개" : "";
+            ContentStatusText.Text = $"완료: 파일 {summary.FilesScanned:N0}개 확인 · 일치 {summary.MatchesFound:N0}건{limitNote}{skipNote}";
+        }
+        catch (OperationCanceledException)
+        {
+            if (!_closing && generation == _contentSearchGeneration)
+                ContentStatusText.Text = $"내용 검색이 중지되었습니다 · 현재 일치 {_contentResults.Count:N0}건";
+        }
+        finally
+        {
+            if (ReferenceEquals(_contentCancellation, cts))
+            {
+                _contentCancellation = null;
+                ContentSearchButton.IsEnabled = true;
+                ContentCancelButton.IsEnabled = false;
+            }
+            cts.Dispose();
+        }
+    }
+
+    private void ContentResults_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (ContentResultGrid.SelectedItem is ContentSearchMatch match)
+            PreviewFileRequested?.Invoke(match.FilePath);
+    }
+
+    private void ContentOpenPreview_Click(object sender, RoutedEventArgs e)
+    {
+        if (ContentResultGrid.SelectedItem is ContentSearchMatch match)
+            PreviewFileRequested?.Invoke(match.FilePath);
+    }
+
+    private void ContentOpenLocation_Click(object sender, RoutedEventArgs e)
+    {
+        if (ContentResultGrid.SelectedItem is ContentSearchMatch match)
+            NavigateRequested?.Invoke(match.FolderPath);
+    }
+
+    private void ContentOpenFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (ContentResultGrid.SelectedItem is not ContentSearchMatch match)
+            return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(match.FilePath) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException
+                                   or UnauthorizedAccessException or InvalidOperationException)
+        {
+            MessageBox.Show(OwnerWindow ?? Application.Current.MainWindow,
+                ex.Message, "파일 열기 실패", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 }

@@ -32,3 +32,29 @@ public sealed record FolderAnalysisReport(
     public long TotalBytes => Roots.Sum(root => root.TotalBytes);
     public long SkippedFolders => Roots.Sum(root => root.SkippedFolders);
 }
+
+public sealed record FolderDiskUsageEntry(
+    string Name,
+    string Path,
+    long TotalBytes,
+    long FileCount,
+    long SubfolderCount,
+    double SharePercent,
+    bool IsDirectory,
+    bool CanNavigate)
+{
+    public string SizeText => FolderAnalysisItem.FormatSize(TotalBytes);
+    public string ShareText => $"{SharePercent:0.0}%";
+    public string MetaText => IsDirectory
+        ? $"파일 {FileCount:N0} · 하위 폴더 {SubfolderCount:N0}"
+        : $"직접 파일 {FileCount:N0}개";
+}
+
+public sealed record FolderDiskUsageReport(
+    string TargetPath,
+    long TotalBytes,
+    long TotalFiles,
+    long TotalSubfolders,
+    long SkippedFolders,
+    IReadOnlyList<FolderDiskUsageEntry> Items,
+    string? Error = null);

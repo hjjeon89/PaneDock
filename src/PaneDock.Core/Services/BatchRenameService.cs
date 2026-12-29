@@ -1,4 +1,5 @@
-﻿using PaneDock.Core.Models;
+﻿using System.Text.RegularExpressions;
+using PaneDock.Core.Models;
 
 namespace PaneDock.Core.Services;
 
@@ -14,6 +15,23 @@ public sealed class BatchRenameService
     {
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(options);
+
+        Regex? regex = null;
+        string? regexError = null;
+        if (options.UseRegex && !string.IsNullOrEmpty(options.FindText))
+        {
+            try
+            {
+                regex = new Regex(options.FindText, RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(250));
+            }
+            catch (ArgumentException ex)
+            {
+                regexError = "정규식 오류: " + ex.Message;
+            }
+        }
+
+        var numberIndex = Math.Max(0, options.NumberStart);
+        var numberFormat = new string('0', Math.Clamp(options.NumberDigits, 1, 6));
         var items = new List<RenamePreviewItem>();
         foreach (var source in sources.Where(value => !string.IsNullOrWhiteSpace(value))
                      .Distinct(StringComparer.OrdinalIgnoreCase))
@@ -31,6 +49,11 @@ public sealed class BatchRenameService
                 items.Add(new RenamePreviewItem(full, full, "파일이 없거나 폴더입니다."));
                 continue;
             }
+            if (regexError is not null)
+            {
+                items.Add(new RenamePreviewItem(full, full, regexError));
+                continue;
+            }
             RenameSourceSnapshot snapshot;
             try { snapshot = ReadSnapshot(full); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -42,9 +65,29 @@ public sealed class BatchRenameService
             var sourceName = Path.GetFileName(full);
             var stem = Path.GetFileNameWithoutExtension(sourceName);
             if (!string.IsNullOrEmpty(options.FindText))
-                stem = stem.Replace(options.FindText, options.ReplaceText ?? "",
-                    StringComparison.OrdinalIgnoreCase);
-            stem = (options.Prefix ?? "") + stem + (options.Suffix ?? "");
+            {
+                try
+                {
+                    stem = regex is not null
+                        ? regex.Replace(stem, options.ReplaceText ?? "")
+                        : stem.Replace(options.FindText, options.ReplaceText ?? "",
+                            StringComparison.OrdinalIgnoreCase);
+                }
+                catch (RegexMatchTimeoutException)
+                {
+                    items.Add(new RenamePreviewItem(full, full, "정규식 치환 시간 초과"));
+                    continue;
+                }
+            }
+
+            var datePrefix = options.AddDatePrefix
+                ? snapshot.LastWriteTimeUtc.ToLocalTime().ToString("yyyyMMdd_")
+                : "";
+            var numberingSuffix = options.AddNumbering
+                ? "_" + (numberIndex++).ToString(numberFormat)
+                : "";
+
+            stem = datePrefix + (options.Prefix ?? "") + stem + (options.Suffix ?? "") + numberingSuffix;
             var extension = options.ChangeExtension
                 ? (options.Extension ?? "").Trim().TrimStart('.')
                 : Path.GetExtension(sourceName).TrimStart('.');

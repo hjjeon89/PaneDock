@@ -29,16 +29,16 @@ public partial class ExplorerPane
         if (e.ChangedButton != MouseButton.Left || e.OriginalSource is not DependencyObject origin)
             return;
 
-        if (FindParent<DataGridRow>(origin) is { Item: ExplorerEntry entry }
+        if (FindEntryContainerItem(origin) is { } entry
             && !entry.IsDrive && !ExplorerLocations.IsThisPc(entry.FullPath))
         {
-            _dragStart = e.GetPosition(Files);
+            _dragStart = e.GetPosition(ActiveFileControl);
             _dragStartItem = entry;
             // Capture before DataGrid processes MouseDown: clicking one of
             // several selected rows can collapse the selection to that row.
             // Ctrl/Shift clicks should retain their usual selection behavior.
-            if (Keyboard.Modifiers == ModifierKeys.None && Files.SelectedItems.Contains(entry))
-                _dragStartSelection = Files.SelectedItems.OfType<ExplorerEntry>().ToArray();
+            if (Keyboard.Modifiers == ModifierKeys.None && ActiveSelectedItems.Contains(entry))
+                _dragStartSelection = ActiveSelectedItems.OfType<ExplorerEntry>().ToArray();
         }
     }
 
@@ -61,13 +61,13 @@ public partial class ExplorerPane
             return;
         }
 
-        var position = e.GetPosition(Files);
+        var position = e.GetPosition(ActiveFileControl);
         if (Math.Abs(position.X - start.X) < SystemParameters.MinimumHorizontalDragDistance
             && Math.Abs(position.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance)
             return;
 
         var selected = _dragStartSelection is { Length: > 1 } snapshot
-            ? snapshot : Files.SelectedItems.OfType<ExplorerEntry>().ToArray();
+            ? snapshot : ActiveSelectedItems.OfType<ExplorerEntry>().ToArray();
         var paths = FileDropCopyPolicy.GetDraggedPaths(selected, entry);
         _dragStart = null;
         _dragStartItem = null;
@@ -81,8 +81,8 @@ public partial class ExplorerPane
         {
             foreach (var item in selected)
             {
-                if (Files.Items.Contains(item) && !Files.SelectedItems.Contains(item))
-                    Files.SelectedItems.Add(item);
+                if (ActiveItems.Contains(item) && !ActiveSelectedItems.Contains(item))
+                    ActiveSelectedItems.Add(item);
             }
         }
         var files = new StringCollection();
@@ -95,7 +95,7 @@ public partial class ExplorerPane
         try
         {
             e.Handled = true;
-            DragDrop.DoDragDrop(Files, data, DragDropEffects.Copy);
+            DragDrop.DoDragDrop(ActiveFileControl, data, DragDropEffects.Copy);
         }
         catch (Exception ex) when (ShellFileOperation.IsUserCancellation(ex))
         {
@@ -233,7 +233,7 @@ public partial class ExplorerPane
     private string? GetDataGridDropFolder(DragEventArgs e)
     {
         if (e.OriginalSource is DependencyObject origin
-            && FindParent<DataGridRow>(origin) is { Item: ExplorerEntry { IsDirectory: true } directory })
+            && FindEntryContainerItem(origin) is { IsDirectory: true } directory)
             return directory.FullPath;
         return SelectedTab?.Path;
     }

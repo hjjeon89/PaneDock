@@ -218,7 +218,8 @@ public sealed class WorkspaceSessionStore
             ? column : null,
         SortDescending = state?.SortDescending ?? false,
         IsLocked = state?.IsLocked ?? false,
-        GroupByDate = state?.GroupByDate ?? false
+        GroupByDate = state?.GroupByDate ?? false,
+        ThumbnailView = state?.ThumbnailView ?? false
     };
 
     private static string SafePath(string? path)

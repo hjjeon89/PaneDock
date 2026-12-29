@@ -14,11 +14,11 @@ public readonly record struct MainToolbarLayoutState(
 /// </summary>
 public static class ToolbarLayoutPolicy
 {
-    public const double FullLayoutThreshold = 1080;
-    public const double FullLayoutCompareThreshold = 1230;
-    public const double CompactActionsThreshold = 810;
-    public const double CompactActionsCompareThreshold = 960;
-    public const double PaneCompactShortcutsThreshold = 500;
+    public const double FullLayoutThreshold = 1150;
+    public const double FullLayoutCompareThreshold = 1300;
+    public const double CompactActionsThreshold = 880;
+    public const double CompactActionsCompareThreshold = 1030;
+    public const double PaneCompactShortcutsThreshold = 570;
 
     /// <summary>
     /// Determines whether the main toolbar should show the 6 layout buttons or

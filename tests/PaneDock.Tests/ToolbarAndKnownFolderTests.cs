@@ -19,7 +19,7 @@ public sealed class ToolbarAndKnownFolderTests
         Assert.IsTrue(normal.ShowLayoutCaption);
         Assert.IsFalse(normal.CompactActionButtons);
 
-        var compare = ToolbarLayoutPolicy.ComputeMainToolbar(1300, compareActive: true);
+        var compare = ToolbarLayoutPolicy.ComputeMainToolbar(1350, compareActive: true);
         Assert.IsFalse(compare.UseLayoutComboBox);
         Assert.IsTrue(compare.ShowLayoutCaption);
         Assert.IsFalse(compare.CompactActionButtons);
@@ -28,12 +28,12 @@ public sealed class ToolbarAndKnownFolderTests
     [TestMethod]
     public void MainToolbarPolicy_MediumWindow_SwitchesToLayoutComboBox()
     {
-        var normal = ToolbarLayoutPolicy.ComputeMainToolbar(1000, compareActive: false);
+        var normal = ToolbarLayoutPolicy.ComputeMainToolbar(1050, compareActive: false);
         Assert.IsTrue(normal.UseLayoutComboBox);
         Assert.IsFalse(normal.ShowLayoutCaption);
         Assert.IsFalse(normal.CompactActionButtons);
 
-        var compare = ToolbarLayoutPolicy.ComputeMainToolbar(1100, compareActive: true);
+        var compare = ToolbarLayoutPolicy.ComputeMainToolbar(1150, compareActive: true);
         Assert.IsTrue(compare.UseLayoutComboBox);
         Assert.IsFalse(compare.ShowLayoutCaption);
         Assert.IsFalse(compare.CompactActionButtons);
@@ -48,7 +48,7 @@ public sealed class ToolbarAndKnownFolderTests
         Assert.IsFalse(normal.ShowLayoutCaption);
         Assert.IsTrue(normal.CompactActionButtons);
 
-        var compare = ToolbarLayoutPolicy.ComputeMainToolbar(900, compareActive: true);
+        var compare = ToolbarLayoutPolicy.ComputeMainToolbar(980, compareActive: true);
         Assert.IsTrue(compare.UseLayoutComboBox);
         Assert.IsFalse(compare.ShowLayoutCaption);
         Assert.IsTrue(compare.CompactActionButtons);
@@ -71,8 +71,8 @@ public sealed class ToolbarAndKnownFolderTests
     {
         Assert.IsFalse(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(0));
         Assert.IsTrue(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(350));
-        Assert.IsTrue(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(499));
-        Assert.IsFalse(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(500));
+        Assert.IsTrue(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(569));
+        Assert.IsFalse(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(570));
         Assert.IsFalse(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(650));
     }
 

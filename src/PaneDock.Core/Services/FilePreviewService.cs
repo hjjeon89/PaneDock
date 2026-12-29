@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 
 namespace PaneDock.Core.Services;
 
@@ -8,6 +10,7 @@ public enum FilePreviewKind
     Unsupported,
     Image,
     Text,
+    Archive,
     TooLarge,
     Error
 }
@@ -20,7 +23,10 @@ public sealed record FilePreviewContent(
     DateTime ModifiedAt,
     string? TextContent = null,
     bool IsTruncated = false,
-    string? Message = null);
+    string? Message = null,
+    ZipArchiveSummary? ArchiveSummary = null,
+    bool IsTailMode = false,
+    bool CanPrettyPrintJson = false);
 
 /// <summary>
 /// Reads lightweight text and image file previews off the UI thread without
@@ -65,10 +71,31 @@ public static class FilePreviewService
         return ExtensionlessTextNames.Contains(name);
     }
 
-    public static Task<FilePreviewContent> LoadPreviewAsync(string filePath, CancellationToken cancellationToken) =>
-        Task.Run(() => LoadPreviewCore(filePath, cancellationToken), cancellationToken);
+    public static Task<FilePreviewContent> LoadPreviewAsync(
+        string filePath,
+        CancellationToken cancellationToken,
+        bool tailMode = false,
+        bool prettyPrintJson = false) =>
+        Task.Run(() => LoadPreviewCore(filePath, cancellationToken, tailMode, prettyPrintJson), cancellationToken);
 
-    private static FilePreviewContent LoadPreviewCore(string filePath, CancellationToken cancellationToken)
+    public static async Task<string> ComputeSha256Async(string filePath, CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(
+            filePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete,
+            bufferSize: 65536,
+            useAsync: true);
+        var hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
+        return Convert.ToHexStringLower(hash);
+    }
+
+    private static FilePreviewContent LoadPreviewCore(
+        string filePath,
+        CancellationToken cancellationToken,
+        bool tailMode,
+        bool prettyPrintJson)
     {
         var name = Path.GetFileName(filePath);
         try
@@ -95,11 +122,34 @@ public static class FilePreviewService
                     FilePreviewKind.Image, filePath, name, info.Length, info.LastWriteTime);
             }
 
+            if (ZipArchiveService.IsZipFile(filePath))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    var summary = ZipArchiveService.Inspect(filePath, maxEntries: 500, cancellationToken);
+                    return new FilePreviewContent(
+                        FilePreviewKind.Archive,
+                        filePath,
+                        name,
+                        info.Length,
+                        info.LastWriteTime,
+                        IsTruncated: summary.IsTruncated,
+                        ArchiveSummary: summary);
+                }
+                catch (InvalidDataException)
+                {
+                    return new FilePreviewContent(
+                        FilePreviewKind.Error, filePath, name, info.Length, info.LastWriteTime,
+                        Message: "유효한 ZIP 압축 파일이 아니거나 손상되었습니다.");
+                }
+            }
+
             if (!IsTextFile(filePath))
             {
                 return new FilePreviewContent(
                     FilePreviewKind.Unsupported, filePath, name, info.Length, info.LastWriteTime,
-                    Message: "텍스트·코드·이미지 파일만 빠른 미리보기를 지원합니다.");
+                    Message: "텍스트·코드·이미지·ZIP 파일만 빠른 미리보기를 지원합니다.");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -109,6 +159,10 @@ public static class FilePreviewService
                 FileMode.Open,
                 FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete);
+
+            var isTail = tailMode && info.Length > MaxTextPreviewBytes;
+            if (isTail)
+                stream.Seek(-MaxTextPreviewBytes, SeekOrigin.End);
 
             var buffer = new byte[MaxTextPreviewBytes + 1];
             var totalRead = 0;
@@ -132,11 +186,35 @@ public static class FilePreviewService
                 }
             }
 
-            var isTruncated = totalRead > MaxTextPreviewBytes;
+            var isTruncated = isTail || totalRead > MaxTextPreviewBytes;
             var decodeLength = Math.Min(totalRead, MaxTextPreviewBytes);
             using var memory = new MemoryStream(buffer, 0, decodeLength, writable: false);
             using var reader = new StreamReader(memory, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
             var text = reader.ReadToEnd();
+            if (isTail)
+            {
+                var firstNewLine = text.IndexOf('\n');
+                if (firstNewLine >= 0 && firstNewLine + 1 < text.Length)
+                    text = text[(firstNewLine + 1)..];
+            }
+
+            var isJson = string.Equals(ext, ".json", StringComparison.OrdinalIgnoreCase);
+            var canPrettyPrintJson = isJson && !isTruncated;
+            if (prettyPrintJson && canPrettyPrintJson && !string.IsNullOrWhiteSpace(text))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(text);
+                    text = JsonSerializer.Serialize(doc.RootElement, new JsonSerializerOptions
+                    {
+                        WriteIndented = true
+                    });
+                }
+                catch (JsonException)
+                {
+                    // Keep raw text when JSON is invalid or comments/trailing commas exist.
+                }
+            }
 
             return new FilePreviewContent(
                 FilePreviewKind.Text,
@@ -145,7 +223,9 @@ public static class FilePreviewService
                 info.Length,
                 info.LastWriteTime,
                 TextContent: text,
-                IsTruncated: isTruncated);
+                IsTruncated: isTruncated,
+                IsTailMode: isTail,
+                CanPrettyPrintJson: canPrettyPrintJson);
         }
         catch (OperationCanceledException)
         {

@@ -10,69 +10,76 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+        <DockPanel Grid.Row="0" Margin="0,0,0,8">
             <Button DockPanel.Dock="Right" x:Name="CloseSearchButton" Content="×"
                     ToolTip="검색 팝업 닫기 (Esc)" Width="30" Height="27"
                     Padding="0" Click="CloseSearch_Click"/>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Image Style="{StaticResource ToolbarIcon}" Width="15" Height="15" Margin="0,0,6,0" Source="{StaticResource IconSearch}"/>
-                <TextBlock Text="전체 파일 검색" FontSize="14" FontWeight="SemiBold"
+                <TextBlock Text="파일 · 내용 통합 검색" FontSize="14" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextPrimary}"
                            VerticalAlignment="Center"/>
             </StackPanel>
         </DockPanel>
-        <!-- The title-bar search box is the single search input. -->
-        <Grid Grid.Row="1" Visibility="Collapsed">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="검색어" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold"/>
-            <TextBox Grid.Column="1" x:Name="QueryBox" Height="32"
-                     VerticalContentAlignment="Center" KeyDown="Query_KeyDown"
-                     TextChanged="SearchInputs_Changed"
-                     ToolTip="Everything 검색 문법 지원: *.pdf, 이름1 이름2, 파일명 일부 입력"/>
-            <Button Grid.Column="2" x:Name="SearchButton"
-                    Margin="8,0,0,0" Padding="18,4" Click="Search_Click">
-                <StackPanel Orientation="Horizontal">
-                    <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,5,0" Source="{StaticResource IconSearch}"/>
-                    <TextBlock Text="검색" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Button>
-        </Grid>
-        <Grid Grid.Row="2" Margin="0,10,0,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="검색 위치 (선택)" VerticalAlignment="Center" Margin="0,0,10,0"/>
-            <TextBox Grid.Column="1" x:Name="RootBox" Height="29" VerticalContentAlignment="Center"
-                     TextChanged="SearchInputs_Changed"
-                     ToolTip="비우면 전체 PC의 사용 가능한 드라이브에서 검색. 특정 C:\, D:\ 또는 네트워크 공유 경로도 입력 가능"/>
-            <Button Grid.Column="2" x:Name="CurrentFolderButton" Content="현재 폴더"
-                    Margin="8,0,0,0" Padding="10,3" Click="CurrentFolder_Click"
-                    ToolTip="검색 범위를 활성 패널의 현재 폴더로 제한"/>
-            <CheckBox Grid.Column="3" x:Name="RecursiveBox" IsChecked="True"
-                      Content="하위 폴더 포함" VerticalAlignment="Center" Margin="10,0,8,0"
-                      Checked="SearchScope_Changed" Unchecked="SearchScope_Changed"/>
-            <CheckBox Grid.Column="4" x:Name="DirectScanBox"
-                      Content="직접 검색 (느림)" VerticalAlignment="Center" Margin="0,0,8,0"
-                      Checked="SearchScope_Changed" Unchecked="SearchScope_Changed"
-                      ToolTip="선택 시에만 디스크를 직접 순회합니다. 전체 드라이브 검색은 오래 걸릴 수 있습니다."/>
-            <Button Grid.Column="5" x:Name="CancelButton" Content="중지"
-                    Click="Cancel_Click" IsEnabled="False" Padding="14,3"/>
-        </Grid>
-        <DataGrid Grid.Row="3" x:Name="ResultGrid" IsReadOnly="True" AutoGenerateColumns="False"
+        <TabControl Grid.Row="1" x:Name="SearchModeTabs"
+                    Background="Transparent" BorderThickness="0" Padding="0">
+            <TabItem Header="파일명 검색 (Everything)">
+                <Grid Margin="0,6,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <!-- The title-bar search box is the single search input. -->
+                    <Grid Grid.Row="0" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="검색어" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold"/>
+                        <TextBox Grid.Column="1" x:Name="QueryBox" Height="32"
+                                 VerticalContentAlignment="Center" KeyDown="Query_KeyDown"
+                                 TextChanged="SearchInputs_Changed"
+                                 ToolTip="Everything 검색 문법 지원: *.pdf, 이름1 이름2, 파일명 일부 입력"/>
+                        <Button Grid.Column="2" x:Name="SearchButton"
+                                Margin="8,0,0,0" Padding="18,4" Click="Search_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,5,0" Source="{StaticResource IconSearch}"/>
+                                <TextBlock Text="검색" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <Grid Grid.Row="1" Margin="0,4,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="검색 위치 (선택)" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBox Grid.Column="1" x:Name="RootBox" Height="29" VerticalContentAlignment="Center"
+                                 TextChanged="SearchInputs_Changed"
+                                 ToolTip="비우면 전체 PC의 사용 가능한 드라이브에서 검색. 특정 C:\, D:\ 또는 네트워크 공유 경로도 입력 가능"/>
+                        <Button Grid.Column="2" x:Name="CurrentFolderButton" Content="현재 폴더"
+                                Margin="8,0,0,0" Padding="10,3" Click="CurrentFolder_Click"
+                                ToolTip="검색 범위를 활성 패널의 현재 폴더로 제한"/>
+                        <CheckBox Grid.Column="3" x:Name="RecursiveBox" IsChecked="True"
+                                  Content="하위 폴더 포함" VerticalAlignment="Center" Margin="10,0,8,0"
+                                  Checked="SearchScope_Changed" Unchecked="SearchScope_Changed"/>
+                        <CheckBox Grid.Column="4" x:Name="DirectScanBox"
+                                  Content="직접 검색 (느림)" VerticalAlignment="Center" Margin="0,0,8,0"
+                                  Checked="SearchScope_Changed" Unchecked="SearchScope_Changed"
+                                  ToolTip="선택 시에만 디스크를 직접 순회합니다. 전체 드라이브 검색은 오래 걸릴 수 있습니다."/>
+                        <Button Grid.Column="5" x:Name="CancelButton" Content="중지"
+                                Click="Cancel_Click" IsEnabled="False" Padding="14,3"/>
+                    </Grid>
+                    <DataGrid Grid.Row="2" x:Name="ResultGrid" IsReadOnly="True" AutoGenerateColumns="False"
                   EnableRowVirtualization="True" SelectionMode="Extended" SelectionUnit="FullRow"
                   SelectionChanged="Results_SelectionChanged"
                   PreviewKeyDown="Results_KeyDown"
@@ -141,24 +148,147 @@
                 <DataGridTextColumn Header="수정 날짜" Binding="{Binding ModifiedText}" Width="140"/>
             </DataGrid.Columns>
         </DataGrid>
-        <DockPanel Grid.Row="4" Margin="0,10,0,0" LastChildFill="True">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="위치 열기" Padding="14,4" Margin="0,0,8,0"
-                        Click="OpenLocation_Click" ToolTip="선택 항목의 부모 폴더를 PaneDock에서 열기"/>
-                <Button Content="파일 열기" Padding="14,4" Margin="0,0,8,0"
-                        Click="OpenResult_Click"
-                        ToolTip="Windows 연결 프로그램에서 파일 또는 폴더 열기"/>
-                <Button x:Name="DeleteResultsButton" Content="선택 삭제" Padding="14,4"
-                        IsEnabled="False" Click="DeleteSelected_Click"
-                        ToolTip="선택한 항목을 휴지통으로 이동 (Delete 키)"/>
-            </StackPanel>
-            <StackPanel Orientation="Vertical">
-                <TextBlock x:Name="StatusText" Text="검색어만 입력하면 PC 전체 드라이브에서 검색합니다. 경로를 입력하면 해당 폴더만 검색합니다."
-                           Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
-                <TextBlock x:Name="SelectionText" Text="선택 0개 · Ctrl/Shift 다중 · Ctrl+A 전체 · Ctrl+C 복사 · Delete 삭제"
-                           Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}"/>
-            </StackPanel>
-        </DockPanel>
+                    <DockPanel Grid.Row="3" Margin="0,10,0,0" LastChildFill="True">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="위치 열기" Padding="14,4" Margin="0,0,8,0"
+                                    Click="OpenLocation_Click" ToolTip="선택 항목의 부모 폴더를 PaneDock에서 열기"/>
+                            <Button Content="파일 열기" Padding="14,4" Margin="0,0,8,0"
+                                    Click="OpenResult_Click"
+                                    ToolTip="Windows 연결 프로그램에서 파일 또는 폴더 열기"/>
+                            <Button x:Name="DeleteResultsButton" Content="선택 삭제" Padding="14,4"
+                                    IsEnabled="False" Click="DeleteSelected_Click"
+                                    ToolTip="선택한 항목을 휴지통으로 이동 (Delete 키)"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Vertical">
+                            <TextBlock x:Name="StatusText" Text="검색어만 입력하면 PC 전체 드라이브에서 검색합니다. 경로를 입력하면 해당 폴더만 검색합니다."
+                                       Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="SelectionText" Text="선택 0개 · Ctrl/Shift 다중 · Ctrl+A 전체 · Ctrl+C 복사 · Delete 삭제"
+                                       Margin="0,3,0,0" Foreground="{DynamicResource TextSecondary}"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+            <TabItem Header="내용 검색 (Grep)">
+                <Grid Margin="0,6,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0" Margin="0,2,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="찾을 내용" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold"/>
+                        <TextBox Grid.Column="1" x:Name="ContentQueryBox" Height="30"
+                                 VerticalContentAlignment="Center"
+                                 KeyDown="ContentQueryBox_KeyDown"
+                                 ToolTip="텍스트·로그·코드 파일 내부 문자열 검색 (Ctrl+Shift+F) · Enter로 검색"/>
+                        <Button Grid.Column="2" x:Name="ContentSearchButton"
+                                Margin="8,0,0,0" Padding="14,4" Click="ContentSearch_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,5,0" Source="{StaticResource IconSearch}"/>
+                                <TextBlock Text="내용 검색" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="3" x:Name="ContentCancelButton" Content="중지"
+                                Margin="6,0,0,0" Padding="12,4" IsEnabled="False"
+                                Click="ContentCancel_Click"/>
+                    </Grid>
+                    <Grid Grid.Row="1" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="130"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="검색 폴더" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox Grid.Column="1" x:Name="ContentRootBox" Height="28" VerticalContentAlignment="Center"
+                                 ToolTip="내용을 검색할 대상 폴더 경로"/>
+                        <TextBlock Grid.Column="2" Text="확장자" VerticalAlignment="Center" Margin="10,0,6,0"/>
+                        <TextBox Grid.Column="3" x:Name="ContentExtBox" Height="28" VerticalContentAlignment="Center"
+                                 ToolTip="예: *.cs;*.log;*.txt (비우면 모든 텍스트 파일 검색)"/>
+                        <CheckBox Grid.Column="4" x:Name="ContentRecursiveBox" IsChecked="True"
+                                  Content="하위 폴더" VerticalAlignment="Center" Margin="10,0,8,0"/>
+                        <CheckBox Grid.Column="5" x:Name="ContentCaseBox"
+                                  Content="대소문자" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <CheckBox Grid.Column="6" x:Name="ContentRegexBox"
+                                  Content="정규식" VerticalAlignment="Center"/>
+                    </Grid>
+                    <DataGrid Grid.Row="2" x:Name="ContentResultGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                              EnableRowVirtualization="True" SelectionMode="Single" SelectionUnit="FullRow"
+                              ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                              ScrollViewer.VerticalScrollBarVisibility="Auto"
+                              Background="{DynamicResource PanelBackground}"
+                              Foreground="{DynamicResource TextPrimary}"
+                              RowBackground="{DynamicResource PanelBackground}"
+                              AlternatingRowBackground="{DynamicResource PanelBackground}"
+                              GridLinesVisibility="None"
+                              MouseDoubleClick="ContentResults_DoubleClick">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Setter Property="Background" Value="{DynamicResource PanelBackground}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                                <Setter Property="BorderThickness" Value="0"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <DataGrid.ColumnHeaderStyle>
+                            <Style TargetType="DataGridColumnHeader">
+                                <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                                <Setter Property="Padding" Value="8,5"/>
+                            </Style>
+                        </DataGrid.ColumnHeaderStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="파일명" Binding="{Binding FileName}" Width="160"/>
+                            <DataGridTextColumn Header="줄" Binding="{Binding LineNumber}" Width="55"/>
+                            <DataGridTextColumn Header="일치 내용" Binding="{Binding LineText}" Width="*"/>
+                            <DataGridTextColumn Header="경로" Binding="{Binding FolderPath}" Width="210"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <DockPanel Grid.Row="3" Margin="0,10,0,0" LastChildFill="True">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="미리보기" Padding="12,4" Margin="0,0,8,0"
+                                    Click="ContentOpenPreview_Click"
+                                    ToolTip="활성 패널에서 위치를 열고 Alt+P 미리보기 표시"/>
+                            <Button Content="위치 열기" Padding="12,4" Margin="0,0,8,0"
+                                    Click="ContentOpenLocation_Click"/>
+                            <Button Content="파일 열기" Padding="12,4"
+                                    Click="ContentOpenFile_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="ContentStatusText"
+                                   Text="폴더 내 텍스트·코드·로그 파일(최대 10 MB) 내용을 검색합니다. 행을 더블클릭하면 미리보기로 엽니다."
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+        </TabControl>
     </Grid>
     </Border>
 </UserControl>

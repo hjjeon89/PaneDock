@@ -59,7 +59,11 @@ public static class AppIcons
         "IconGitStashPop",
         "IconGitLog",
         "IconGitDiff",
-        "IconCalendar"
+        "IconCalendar",
+        "IconZip",
+        "IconChartBar",
+        "IconThumbnails",
+        "IconHiddenFiles"
     ];
 
     public static ImageSource? Get(string resourceKey) =>

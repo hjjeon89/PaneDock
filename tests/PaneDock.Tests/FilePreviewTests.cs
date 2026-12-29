@@ -44,6 +44,29 @@ public sealed class FilePreviewTests
 
             var missing = await FilePreviewService.LoadPreviewAsync(Path.Combine(root, "missing.txt"), CancellationToken.None);
             Assert.AreEqual(FilePreviewKind.Error, missing.Kind);
+
+            // Tail mode reads the end of a large log file.
+            var tailLog = Path.Combine(root, "tail.log");
+            var headPadding = new string('X', FilePreviewService.MaxTextPreviewBytes + 256) + "\n";
+            File.WriteAllText(tailLog, headPadding + "FINAL_TAIL_MARKER\n");
+            var tailResult = await FilePreviewService.LoadPreviewAsync(tailLog, CancellationToken.None, tailMode: true);
+            Assert.AreEqual(FilePreviewKind.Text, tailResult.Kind);
+            Assert.IsTrue(tailResult.IsTruncated);
+            Assert.IsTrue(tailResult.IsTailMode);
+            StringAssert.Contains(tailResult.TextContent, "FINAL_TAIL_MARKER");
+
+            // Pretty-print JSON & fallback on invalid JSON.
+            var jsonFile = Path.Combine(root, "config.json");
+            File.WriteAllText(jsonFile, "{\"name\":\"PaneDock\",\"version\":1}");
+            var prettyResult = await FilePreviewService.LoadPreviewAsync(jsonFile, CancellationToken.None, prettyPrintJson: true);
+            Assert.AreEqual(FilePreviewKind.Text, prettyResult.Kind);
+            Assert.IsTrue(prettyResult.CanPrettyPrintJson);
+            StringAssert.Contains(prettyResult.TextContent, "\n");
+
+            // SHA-256 checksum without locking.
+            var hash = await FilePreviewService.ComputeSha256Async(smallText, CancellationToken.None);
+            Assert.AreEqual(64, hash.Length);
+            File.Delete(smallText);
         }
         finally
         {

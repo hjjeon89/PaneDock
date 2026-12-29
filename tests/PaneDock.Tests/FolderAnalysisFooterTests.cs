@@ -81,4 +81,83 @@ public sealed class FolderAnalysisFooterTests
                 Directory.Delete(root, recursive: true);
         }
     }
+
+    [TestMethod]
+    public async Task AnalyzeDiskUsageAsync_SortsSubfoldersAndDirectFilesBySizeAndAggregatesTail()
+    {
+        var root = Path.Combine(Path.GetTempPath(),
+            "PaneDock-disk-usage-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var large = Directory.CreateDirectory(Path.Combine(root, "LargeFolder"));
+            var medium = Directory.CreateDirectory(Path.Combine(root, "MediumFolder"));
+            var small = Directory.CreateDirectory(Path.Combine(root, "SmallFolder"));
+            var nested = Directory.CreateDirectory(Path.Combine(large.FullName, "Nested"));
+            File.WriteAllBytes(Path.Combine(large.FullName, "a.bin"), new byte[40]);
+            File.WriteAllBytes(Path.Combine(nested.FullName, "b.bin"), new byte[20]);
+            File.WriteAllBytes(Path.Combine(medium.FullName, "c.bin"), new byte[25]);
+            File.WriteAllBytes(Path.Combine(small.FullName, "d.bin"), new byte[5]);
+            File.WriteAllBytes(Path.Combine(root, "direct.bin"), new byte[10]);
+
+            var report = await new FolderAnalysisService().AnalyzeDiskUsageAsync(
+                root, null, CancellationToken.None);
+
+            Assert.IsNotNull(report);
+            Assert.IsNull(report.Error);
+            Assert.AreEqual(100L, report.TotalBytes);
+            Assert.AreEqual(5L, report.TotalFiles);
+            Assert.AreEqual(4L, report.TotalSubfolders);
+            Assert.AreEqual(4, report.Items.Count);
+            Assert.AreEqual("LargeFolder", report.Items[0].Name);
+            Assert.AreEqual(60.0, report.Items[0].SharePercent);
+            Assert.IsTrue(report.Items[0].CanNavigate);
+            Assert.AreEqual("MediumFolder", report.Items[1].Name);
+            Assert.AreEqual(25.0, report.Items[1].SharePercent);
+            Assert.AreEqual("[현재 폴더 직접 파일]", report.Items[2].Name);
+            Assert.AreEqual(10.0, report.Items[2].SharePercent);
+            Assert.IsFalse(report.Items[2].CanNavigate);
+            Assert.AreEqual("SmallFolder", report.Items[3].Name);
+            Assert.AreEqual(5.0, report.Items[3].SharePercent);
+
+            var aggregated = await new FolderAnalysisService().AnalyzeDiskUsageAsync(
+                root, null, CancellationToken.None, maxItems: 3);
+            Assert.IsNotNull(aggregated);
+            Assert.AreEqual(3, aggregated.Items.Count);
+            Assert.AreEqual("기타 2개 항목", aggregated.Items[2].Name);
+            Assert.AreEqual(15L, aggregated.Items[2].TotalBytes);
+            Assert.IsFalse(aggregated.Items[2].CanNavigate);
+
+            using var canceled = new CancellationTokenSource();
+            canceled.Cancel();
+            var canceledReport = await new FolderAnalysisService().AnalyzeDiskUsageAsync(
+                root, null, canceled.Token);
+            Assert.IsNull(canceledReport);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void BuildUsageBarsFromRoots_ComputesSortedPercentages()
+    {
+        var report = new FolderAnalysisReport(
+        [
+            new FolderAnalysisItem(@"C:\Work\Small", 2, 0, 250, 0),
+            new FolderAnalysisItem(@"C:\Work\Big", 5, 1, 750, 0),
+            new FolderAnalysisItem(@"C:\Work\Broken", 0, 0, 0, 0, "오류")
+        ], OverlappingRootsSkipped: 0);
+
+        var bars = FolderAnalysisService.BuildUsageBarsFromRoots(report);
+        Assert.AreEqual(3, bars.Count);
+        Assert.AreEqual("Big", bars[0].Name);
+        Assert.AreEqual(75.0, bars[0].SharePercent);
+        Assert.IsTrue(bars[0].CanNavigate);
+        Assert.AreEqual("Small", bars[1].Name);
+        Assert.AreEqual(25.0, bars[1].SharePercent);
+        Assert.AreEqual("Broken", bars[2].Name);
+        Assert.IsFalse(bars[2].CanNavigate);
+    }
 }

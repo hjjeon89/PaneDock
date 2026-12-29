@@ -6,7 +6,12 @@ public sealed record BatchRenameOptions(
     string Prefix = "",
     string Suffix = "",
     bool ChangeExtension = false,
-    string Extension = "");
+    string Extension = "",
+    bool UseRegex = false,
+    bool AddDatePrefix = false,
+    bool AddNumbering = false,
+    int NumberStart = 1,
+    int NumberDigits = 3);
 
 public sealed record RenamePreviewItem(
     string SourcePath, string TargetPath, string? Error = null)

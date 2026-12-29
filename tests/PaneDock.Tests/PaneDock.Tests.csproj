@@ -38,6 +38,8 @@
              Link="UpdateHistoryCatalog.cs" />
     <Compile Include="..\..\src\PaneDock.App\Controls\AppIcons.cs"
              Link="AppIcons.cs" />
+    <Compile Include="..\..\src\PaneDock.App\Controls\ThumbnailImageLoader.cs"
+             Link="ThumbnailImageLoader.cs" />
     <Content Include="..\..\src\PaneDock.App\Resources\Icons.xaml"
              Link="Resources\Icons.xaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\PaneDock.App\Controls\ExplorerPane.xaml"

@@ -143,7 +143,7 @@ public partial class ExplorerPane
     {
         var active = ReferenceEquals(SelectedTab, tab);
         var selected = new HashSet<string>(
-            (active ? Files.SelectedItems.OfType<ExplorerEntry>() : tab.SelectedEntries)
+            (active ? ActiveSelectedItems.OfType<ExplorerEntry>() : tab.SelectedEntries)
                 .Select(item => item.FullPath), StringComparer.OrdinalIgnoreCase);
 
         var previousFolders = tab.Items.Where(item => item.IsDirectory)
@@ -181,11 +181,11 @@ public partial class ExplorerPane
             tab.SelectedEntries.AddRange(tab.Items.Where(item => selected.Contains(item.FullPath)));
             if (active)
             {
-                Files.UnselectAll();
+                ClearActiveSelection();
                 foreach (var item in tab.SelectedEntries)
                 {
                     if (tab.View.Contains(item))
-                        Files.SelectedItems.Add(item);
+                        ActiveSelectedItems.Add(item);
                 }
             }
         }
