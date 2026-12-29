@@ -57,4 +57,5 @@ public sealed class TabViewState
     public string? SortColumn { get; set; }
     public bool SortDescending { get; set; }
     public bool IsLocked { get; set; }
+    public bool GroupByDate { get; set; }
 }

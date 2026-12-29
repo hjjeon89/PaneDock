@@ -217,7 +217,8 @@ public sealed class WorkspaceSessionStore
         SortColumn = state?.SortColumn is { } column && SortColumns.Contains(column)
             ? column : null,
         SortDescending = state?.SortDescending ?? false,
-        IsLocked = state?.IsLocked ?? false
+        IsLocked = state?.IsLocked ?? false,
+        GroupByDate = state?.GroupByDate ?? false
     };
 
     private static string SafePath(string? path)

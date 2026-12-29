@@ -18,7 +18,7 @@ public static class ToolbarLayoutPolicy
     public const double FullLayoutCompareThreshold = 1230;
     public const double CompactActionsThreshold = 810;
     public const double CompactActionsCompareThreshold = 960;
-    public const double PaneCompactShortcutsThreshold = 460;
+    public const double PaneCompactShortcutsThreshold = 500;
 
     /// <summary>
     /// Determines whether the main toolbar should show the 6 layout buttons or

@@ -727,4 +727,26 @@
         </DrawingImage.Drawing>
     </DrawingImage>
 
+    <!-- Calendar: coral header, crisp grid & accent date tiles -->
+    <DrawingImage x:Key="IconCalendar">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L16,0 L16,16 L0,16 Z"/>
+                <GeometryDrawing Brush="#FFFFFF" Geometry="M1.8,3.2 L14.2,3.2 L14.2,14.2 L1.8,14.2 Z">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#2563EB" Thickness="1.2" LineJoin="Round"/>
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#EF4444" Geometry="M1.8,3.2 L14.2,3.2 L14.2,6.2 L1.8,6.2 Z"/>
+                <GeometryDrawing Geometry="M5,1.6 L5,4.2 M11,1.6 L11,4.2">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#475569" Thickness="1.6" StartLineCap="Round"/>
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#38BDF8" Geometry="M3.6,7.8 L5.8,7.8 L5.8,9.8 L3.6,9.8 Z M6.9,7.8 L9.1,7.8 L9.1,9.8 L6.9,9.8 Z M3.6,10.8 L5.8,10.8 L5.8,12.8 L3.6,12.8 Z"/>
+                <GeometryDrawing Brush="#F59E0B" Geometry="M10.2,7.8 L12.4,7.8 L12.4,9.8 L10.2,9.8 Z M6.9,10.8 L9.1,10.8 L9.1,12.8 L6.9,12.8 Z"/>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
 </ResourceDictionary>

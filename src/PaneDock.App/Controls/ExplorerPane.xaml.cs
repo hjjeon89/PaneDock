@@ -201,7 +201,8 @@ public partial class ExplorerPane : UserControl
         ShowHidden = tab.ShowHidden,
         SortColumn = tab.SortColumn,
         SortDescending = tab.SortDescending,
-        IsLocked = tab.IsLocked
+        IsLocked = tab.IsLocked,
+        GroupByDate = tab.GroupByDate
     };
 
     public void SetActive(bool active)
@@ -272,6 +273,7 @@ public partial class ExplorerPane : UserControl
             tab.SortColumn = state.SortColumn ?? nameof(ExplorerEntry.Name);
             tab.SortDescending = state.SortDescending;
             tab.IsLocked = state.IsLocked;
+            tab.GroupByDate = state.GroupByDate;
         }
         ApplyTabSort(tab);
         var targetIndex = insertIndex.HasValue
@@ -353,6 +355,14 @@ public partial class ExplorerPane : UserControl
                 ToggleFolderBookmarkRequested?.Invoke(effectivePath);
         };
         context.Items.Add(toggleFavorite);
+        var toggleDateGroup = new MenuItem
+        {
+            Header = "날짜별 그룹 보기 (폴더·파일 통합)",
+            Icon = AppIcons.Create("IconCalendar", 14),
+            IsCheckable = true
+        };
+        toggleDateGroup.Click += (_, _) => SetTabDateGrouping(tab, !tab.GroupByDate);
+        context.Items.Add(toggleDateGroup);
         tabItem.ContextMenuOpening += (_, _) =>
         {
             toggleLock.Header = tab.IsLocked ? "탭 잠금 해제" : "탭 잠금";
@@ -364,6 +374,9 @@ public partial class ExplorerPane : UserControl
             toggleFavorite.IsEnabled = canPin;
             toggleFavorite.Header = isPinned ? "즐겨찾기에서 해제" : "즐겨찾기에 추가";
             toggleFavorite.Icon = AppIcons.Create(isPinned ? "IconStarFilled" : "IconStarOutline", 14);
+            var isThisPc = ExplorerLocations.IsThisPc(effectivePath);
+            toggleDateGroup.IsEnabled = !isThisPc;
+            toggleDateGroup.IsChecked = !isThisPc && tab.GroupByDate;
         };
         tabItem.ContextMenu = context;
         UpdateTabFavoriteIndicator(tab);
@@ -586,15 +599,15 @@ public partial class ExplorerPane : UserControl
             _filterTimer.Stop();
             Files.ItemsSource = tab.View;
             _displayedTab = tab;
-            // DataGrid can clear SortDescriptions when its ItemsSource is
-            // exchanged. The column arrow alone does not restore row order.
-            ApplyTabSort(tab);
             foreach (var item in tab.SelectedEntries)
             {
                 if (tab.View.Contains(item))
                     Files.SelectedItems.Add(item);
             }
         }
+        // DataGrid can clear SortDescriptions when its ItemsSource is exchanged,
+        // and navigating to/from This PC on the same tab changes grouping eligibility.
+        ApplyTabSort(tab);
 
         _updatingFilterControls = true;
         Address.Text = ExplorerLocations.IsThisPc(tab.Path) ? "내 PC" : tab.Path;
@@ -603,11 +616,14 @@ public partial class ExplorerPane : UserControl
         FilterBox.Text = tab.FilterText;
         ShowHidden.IsChecked = tab.ShowHidden;
         SetFilterVisible(tab.FilterVisible);
+        var isThisPc = ExplorerLocations.IsThisPc(tab.Path);
+        DateGroupToggle.IsEnabled = !isThisPc;
+        DateGroupToggle.IsChecked = !isThisPc && tab.GroupByDate;
+        DateGroupToggle.ToolTip = isThisPc
+            ? "내 PC에서는 날짜별 그룹 보기를 사용할 수 없습니다."
+            : "날짜별 그룹 보기 (폴더·파일 통합)";
         _updatingFilterControls = false;
-        foreach (var column in Files.Columns)
-            column.SortDirection = column.SortMemberPath == tab.SortColumn
-                ? tab.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending
-                : null;
+        UpdateColumnSortIndicators(tab);
         UpdateStatus();
         _ = SyncFolderTreeAsync();
         _ = RefreshGitStatusAsync();
@@ -635,6 +651,7 @@ public partial class ExplorerPane : UserControl
             : "";
         Status.Text = $"{count:N0}개 표시 / 전체 {tab.Items.Count:N0}개"
             + (selected > 0 ? $" · {selected:N0}개 선택" : "")
+            + (tab.GroupByDate && !ExplorerLocations.IsThisPc(tab.Path) ? " · 날짜별 보기" : "")
             + (tab.IsLoading ? " · 읽는 중…" : "")
             + compareSuffix
             + (tab.WatchError is not null ? " · 자동 감시 연결 대기 중 (F5로 갱신 가능)" : "");
@@ -695,7 +712,68 @@ public partial class ExplorerPane : UserControl
 
     private static void ApplyTabSort(ExplorerTab tab)
     {
-        ExplorerItemSort.Apply(tab.View, tab.SortColumn, tab.SortDescending);
+        var effectiveGroupByDate = tab.GroupByDate && !ExplorerLocations.IsThisPc(tab.Path);
+        ExplorerItemSort.Apply(tab.View, tab.SortColumn, tab.SortDescending, effectiveGroupByDate);
+    }
+
+    private void UpdateColumnSortIndicators(ExplorerTab tab)
+    {
+        foreach (var column in Files.Columns)
+            column.SortDirection = column.SortMemberPath == tab.SortColumn
+                ? tab.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending
+                : null;
+    }
+
+    private void DateGroupToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_updatingFilterControls || SelectedTab is not { } tab)
+            return;
+
+        SetTabDateGrouping(tab, DateGroupToggle.IsChecked == true);
+    }
+
+    private void SetTabDateGrouping(ExplorerTab tab, bool enabled)
+    {
+        if (ExplorerLocations.IsThisPc(tab.Path))
+            enabled = false;
+
+        if (tab.GroupByDate == enabled)
+            return;
+
+        tab.GroupByDate = enabled;
+        if (enabled)
+        {
+            tab.PreviousSortColumn = tab.SortColumn;
+            tab.PreviousSortDescending = tab.SortDescending;
+            if (!string.Equals(tab.SortColumn, nameof(ExplorerEntry.ModifiedAt), StringComparison.Ordinal)
+                && !string.Equals(tab.SortColumn, nameof(ExplorerEntry.CreatedAt), StringComparison.Ordinal))
+            {
+                tab.SortColumn = nameof(ExplorerEntry.ModifiedAt);
+                tab.SortDescending = true;
+            }
+        }
+        else if (tab.PreviousSortColumn is not null)
+        {
+            tab.SortColumn = tab.PreviousSortColumn;
+            tab.SortDescending = tab.PreviousSortDescending;
+            tab.PreviousSortColumn = null;
+        }
+
+        if (ReferenceEquals(SelectedTab, tab))
+        {
+            _updatingFilterControls = true;
+            DateGroupToggle.IsChecked = enabled;
+            _updatingFilterControls = false;
+            ApplyTabSort(tab);
+            UpdateColumnSortIndicators(tab);
+            UpdateStatus();
+        }
+        else
+        {
+            ApplyTabSort(tab);
+        }
+
+        SessionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void Files_Sorting(object sender, DataGridSortingEventArgs e)
@@ -707,10 +785,7 @@ public partial class ExplorerPane : UserControl
         tab.SortDescending = tab.SortColumn == property && !tab.SortDescending;
         tab.SortColumn = property;
         ApplyTabSort(tab);
-        foreach (var column in Files.Columns)
-            column.SortDirection = column == e.Column
-                ? tab.SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending
-                : null;
+        UpdateColumnSortIndicators(tab);
         SessionChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -1286,6 +1361,9 @@ public partial class ExplorerPane : UserControl
         public string SortColumn { get; set; } = nameof(ExplorerEntry.Name);
         public bool SortDescending { get; set; }
         public bool IsLocked { get; set; }
+        public bool GroupByDate { get; set; }
+        public string? PreviousSortColumn { get; set; }
+        public bool PreviousSortDescending { get; set; }
         public bool IsLoading { get; set; }
         public bool IsCheckingPath { get; set; }
         public string? Error { get; set; }

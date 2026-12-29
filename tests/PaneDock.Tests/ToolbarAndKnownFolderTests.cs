@@ -71,8 +71,8 @@ public sealed class ToolbarAndKnownFolderTests
     {
         Assert.IsFalse(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(0));
         Assert.IsTrue(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(350));
-        Assert.IsTrue(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(459));
-        Assert.IsFalse(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(460));
+        Assert.IsTrue(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(499));
+        Assert.IsFalse(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(500));
         Assert.IsFalse(ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(650));
     }
 
