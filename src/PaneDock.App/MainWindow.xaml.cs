@@ -43,9 +43,12 @@ public partial class MainWindow : Window
     private int _folderAnalysisGeneration;
     private FeatureGuideWindow? _featureGuideWindow;
     private UpdateNotesWindow? _updateNotesWindow;
+    private UpdatePromptWindow? _updatePromptWindow;
     private UpdateCheckResult? _lastUpdateCheckResult;
     private DateTime? _lastUpdateCheckUtc;
     private string? _latestKnownVersion;
+    private string? _skippedUpdateVersion;
+    private bool _startupUpdatePromptShown;
     private IReadOnlyList<string> _pinnedFolders = [];
     private IReadOnlyList<WorkspaceProfile> _profiles = [];
     private CancellationTokenSource? _previewCancellation;
@@ -169,6 +172,7 @@ public partial class MainWindow : Window
         RestoreWindowPlacement(session?.WindowPlacement);
         _lastUpdateCheckUtc = session?.LastUpdateCheckUtc;
         _latestKnownVersion = session?.LatestKnownVersion;
+        _skippedUpdateVersion = session?.SkippedUpdateVersion;
         _pinnedFolders = session?.PinnedFolders ?? [];
         _profiles = session?.Profiles ?? [];
         if (UpdateCheckService.TryParseVersion(_latestKnownVersion, out var knownVersion))
@@ -379,8 +383,7 @@ public partial class MainWindow : Window
             ResizeSearchPopup();
             UpdateResponsiveToolbar(resetHysteresis: true);
             _driveCheckTimer.Start();
-            if (UpdateCheckService.ShouldAutoCheck(_lastUpdateCheckUtc, DateTime.UtcNow))
-                await RefreshUpdateStatusAsync(scheduleSave: true);
+            await CheckAndPromptForUpdateOnStartupAsync();
         };
         StateChanged += (_, _) => ScheduleSessionSave();
         Closing += (_, args) =>
@@ -475,7 +478,8 @@ public partial class MainWindow : Window
         var window = new UpdateNotesWindow(
             _appVersion,
             _lastUpdateCheckResult,
-            ct => RefreshUpdateStatusAsync(scheduleSave: true, ct))
+            ct => RefreshUpdateStatusAsync(scheduleSave: true, ct),
+            release => ShowUpdatePrompt(release, autoStartDownload: true))
         {
             Owner = this
         };
@@ -507,6 +511,93 @@ public partial class MainWindow : Window
                 ScheduleSessionSave();
         }
         return result;
+    }
+
+    private async Task CheckAndPromptForUpdateOnStartupAsync()
+    {
+        var result = await RefreshUpdateStatusAsync(scheduleSave: true);
+        if (_closing || !IsLoaded || !IsVisible
+            || _startupUpdatePromptShown
+            || _updateNotesWindow is not null
+            || _updatePromptWindow is not null)
+        {
+            return;
+        }
+
+        if (result.Succeeded)
+        {
+            if (result.IsUpdateAvailable && result.LatestRelease is { } latest
+                && UpdateCheckService.ShouldPromptForUpdate(_appVersion, latest.Version, _skippedUpdateVersion))
+            {
+                _startupUpdatePromptShown = true;
+                ShowUpdatePrompt(latest, autoStartDownload: false);
+            }
+            return;
+        }
+
+        if (UpdateCheckService.TryParseVersion(_latestKnownVersion, out var knownVersion)
+            && UpdateCheckService.ShouldPromptForUpdate(_appVersion, knownVersion, _skippedUpdateVersion))
+        {
+            _startupUpdatePromptShown = true;
+            var fallback = new ReleaseNoteInfo(
+                knownVersion!,
+                $"V{knownVersion}",
+                $"PaneDock V{knownVersion}",
+                "",
+                UpdateCheckService.ReleasesPageUrl,
+                null,
+                null);
+            ShowUpdatePrompt(fallback, autoStartDownload: false);
+        }
+    }
+
+    private void ShowUpdatePrompt(ReleaseNoteInfo release, bool autoStartDownload)
+    {
+        FolderBreakdownPopup.IsOpen = false;
+        ShortcutHelpPopup.IsOpen = false;
+        BookmarksPopup.IsOpen = false;
+        GitMenuPopup.IsOpen = false;
+        ProfilesPopup.IsOpen = false;
+        SettingsPopup.IsOpen = false;
+        if (!SearchPanel.IsDeletionRunning)
+            SearchPopup.IsOpen = false;
+
+        if (_updatePromptWindow is not null)
+        {
+            if (_updatePromptWindow.WindowState == WindowState.Minimized)
+                _updatePromptWindow.WindowState = WindowState.Normal;
+            _updatePromptWindow.Activate();
+            return;
+        }
+
+        var window = new UpdatePromptWindow(
+            _appVersion,
+            release,
+            _updateCheckService.DownloadInstallerAsync,
+            beforeLaunchInstaller: SaveSession,
+            autoStartDownload: autoStartDownload)
+        {
+            Owner = this
+        };
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_updatePromptWindow, window))
+                _updatePromptWindow = null;
+
+            if (window.SkipThisVersion)
+            {
+                _skippedUpdateVersion = release.Version.ToString();
+                ScheduleSessionSave();
+                UpdateActivityText($"V{release.Version} 업데이트 알림을 건너뛰었습니다.");
+            }
+            else if (window.UpdateLaunched)
+            {
+                UpdateActivityText($"V{release.Version} 설치 프로그램을 실행했습니다.");
+            }
+        };
+        _updatePromptWindow = window;
+        window.Show();
+        window.Activate();
     }
 
     private void ApplyUpdateIndicator(Version? availableVersion)
@@ -2411,6 +2502,7 @@ public partial class MainWindow : Window
                 WindowPlacement = CaptureWindowPlacement(),
                 LastUpdateCheckUtc = _lastUpdateCheckUtc,
                 LatestKnownVersion = _latestKnownVersion,
+                SkippedUpdateVersion = _skippedUpdateVersion,
                 PinnedFolders = _pinnedFolders.ToList(),
                 Profiles = _profiles.ToList(),
                 Panes = _panes.Select(pane => pane.CaptureSession()).ToList()

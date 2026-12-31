@@ -23,6 +23,11 @@
                         <TextBlock Text="다시 확인" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
+                <Button x:Name="UpdateNowButton" Content="지금 업데이트" Padding="11,4"
+                        Margin="0,0,6,0" Visibility="Collapsed" FontWeight="SemiBold"
+                        Background="{DynamicResource AccentBrush}" Foreground="White"
+                        BorderBrush="{DynamicResource AccentBrush}"
+                        Click="UpdateNow_Click"/>
                 <Button x:Name="OpenReleaseButton" Content="GitHub 릴리스 열기" Padding="11,4"
                         Click="OpenRelease_Click"/>
             </StackPanel>

@@ -95,6 +95,7 @@ public sealed class WorkspaceSessionStore
             WindowPlacement = SafeWindowPlacement(session.WindowPlacement),
             LastUpdateCheckUtc = SafeUtcTimestamp(session.LastUpdateCheckUtc),
             LatestKnownVersion = SafeVersionString(session.LatestKnownVersion),
+            SkippedUpdateVersion = SafeVersionString(session.SkippedUpdateVersion),
             PinnedFolders = PinnedFolderService.NormalizeList(session.PinnedFolders).ToList(),
             LayoutRatios = NormalizeLayoutRatios(session.LayoutRatios),
             Panes = NormalizePanes(session.Panes),

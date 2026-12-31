@@ -20,6 +20,13 @@ public sealed record UpdateCheckResult(
     bool Succeeded,
     string? ErrorMessage = null);
 
+public readonly record struct UpdateDownloadProgress(long BytesReceived, long? TotalBytes)
+{
+    public double? Fraction => TotalBytes is > 0
+        ? Math.Clamp((double)BytesReceived / TotalBytes.Value, 0.0, 1.0)
+        : null;
+}
+
 /// <summary>
 /// Checks GitHub Releases asynchronously for newer PaneDock versions and release notes.
 /// Never throws on network or API errors so offline usage is unaffected.
@@ -32,17 +39,29 @@ public sealed class UpdateCheckService
         "https://github.com/hjjeon89/PaneDock/releases";
     public static readonly TimeSpan AutoCheckInterval = TimeSpan.FromHours(12);
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(5);
+    private const long MaxInstallerBytes = 512L * 1024 * 1024;
+    private static readonly HttpClient SharedInstallerHttpClient = CreateInstallerHttpClient();
 
     private readonly Func<CancellationToken, Task<string>> _fetchReleasesJson;
+    private readonly Func<string, CancellationToken, Task<HttpResponseMessage>> _fetchInstallerResponse;
 
     public UpdateCheckService()
-        : this(FetchGitHubReleasesJsonAsync)
+        : this(FetchGitHubReleasesJsonAsync, FetchInstallerResponseAsync)
     {
     }
 
     internal UpdateCheckService(Func<CancellationToken, Task<string>> fetchReleasesJson)
+        : this(fetchReleasesJson, FetchInstallerResponseAsync)
+    {
+    }
+
+    internal UpdateCheckService(
+        Func<CancellationToken, Task<string>> fetchReleasesJson,
+        Func<string, CancellationToken, Task<HttpResponseMessage>> fetchInstallerResponse)
     {
         _fetchReleasesJson = fetchReleasesJson ?? throw new ArgumentNullException(nameof(fetchReleasesJson));
+        _fetchInstallerResponse = fetchInstallerResponse ?? throw new ArgumentNullException(nameof(fetchInstallerResponse));
     }
 
     public static bool ShouldAutoCheck(DateTime? lastCheckUtc, DateTime utcNow)
@@ -83,6 +102,134 @@ public sealed class UpdateCheckService
 
     public static Version NormalizeVersion(Version value) =>
         new(value.Major, Math.Max(0, value.Minor), Math.Max(0, value.Build));
+
+    public static bool ShouldPromptForUpdate(
+        Version currentVersion,
+        Version? latestVersion,
+        string? skippedVersionRaw)
+    {
+        ArgumentNullException.ThrowIfNull(currentVersion);
+        if (latestVersion is null)
+            return false;
+
+        var normalizedCurrent = NormalizeVersion(currentVersion);
+        var normalizedLatest = NormalizeVersion(latestVersion);
+        if (normalizedLatest <= normalizedCurrent)
+            return false;
+
+        if (TryParseVersion(skippedVersionRaw, out var skipped) && normalizedLatest <= skipped!)
+            return false;
+
+        return true;
+    }
+
+    public static bool IsTrustedInstallerDownloadUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return false;
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
+            || uri.Scheme != Uri.UriSchemeHttps)
+            return false;
+
+        var host = uri.Host;
+        var trustedHost = string.Equals(host, "github.com", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(host, "objects.githubusercontent.com", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(host, "release-assets.githubusercontent.com", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase);
+
+        return trustedHost && uri.AbsolutePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static string BuildInstallerCachePath(Version version, string? baseDirectory = null)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        var dir = string.IsNullOrWhiteSpace(baseDirectory)
+            ? Path.Combine(Path.GetTempPath(), "PaneDock-Updates")
+            : baseDirectory;
+        return Path.Combine(dir, $"PaneDock-Setup-V{NormalizeVersion(version)}.exe");
+    }
+
+    public async Task<string> DownloadInstallerAsync(
+        string downloadUrl,
+        string destinationPath,
+        IProgress<UpdateDownloadProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsTrustedInstallerDownloadUrl(downloadUrl))
+            throw new InvalidOperationException("신뢰할 수 있는 GitHub HTTPS 설치 파일 URL이 아닙니다.");
+        if (string.IsNullOrWhiteSpace(destinationPath))
+            throw new ArgumentException("저장 경로가 비어 있습니다.", nameof(destinationPath));
+
+        var fullDestination = Path.GetFullPath(destinationPath);
+        var directory = Path.GetDirectoryName(fullDestination)!;
+        Directory.CreateDirectory(directory);
+
+        using var timeout = new CancellationTokenSource(DownloadTimeout);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+
+        using var response = await _fetchInstallerResponse(downloadUrl, linked.Token).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+
+        if (response.RequestMessage?.RequestUri is { } finalUri
+            && finalUri.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new InvalidOperationException("HTTPS가 아닌 다운로드 경로로 리디렉션되어 중단했습니다.");
+        }
+
+        var totalBytes = response.Content.Headers.ContentLength;
+        if (totalBytes is > MaxInstallerBytes)
+            throw new InvalidDataException("설치 파일 크기가 허용 한도를 초과했습니다.");
+
+        var partPath = fullDestination + "." + Guid.NewGuid().ToString("N") + ".part";
+        try
+        {
+            await using (var remoteStream = await response.Content.ReadAsStreamAsync(linked.Token).ConfigureAwait(false))
+            await using (var fileStream = new FileStream(
+                partPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, useAsync: true))
+            {
+                var buffer = new byte[65536];
+                long totalReceived = 0;
+                byte firstByte = 0;
+                byte secondByte = 0;
+                int bytesRead;
+
+                while ((bytesRead = await remoteStream.ReadAsync(buffer, linked.Token).ConfigureAwait(false)) > 0)
+                {
+                    if (totalReceived == 0)
+                        firstByte = buffer[0];
+                    if (totalReceived == 0 && bytesRead >= 2)
+                        secondByte = buffer[1];
+                    else if (totalReceived == 1)
+                        secondByte = buffer[0];
+
+                    totalReceived += bytesRead;
+                    if (totalReceived > MaxInstallerBytes)
+                        throw new InvalidDataException("설치 파일 크기가 허용 한도를 초과했습니다.");
+
+                    await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), linked.Token).ConfigureAwait(false);
+                    progress?.Report(new UpdateDownloadProgress(totalReceived, totalBytes));
+                }
+
+                if (totalReceived < 64 || firstByte != (byte)'M' || secondByte != (byte)'Z')
+                    throw new InvalidDataException("유효한 Windows 설치 파일(.exe)이 아닙니다.");
+
+                await fileStream.FlushAsync(linked.Token).ConfigureAwait(false);
+                progress?.Report(new UpdateDownloadProgress(totalReceived, totalBytes ?? totalReceived));
+            }
+
+            File.Move(partPath, fullDestination, overwrite: true);
+            return fullDestination;
+        }
+        finally
+        {
+            if (File.Exists(partPath))
+            {
+                try { File.Delete(partPath); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+    }
 
     public async Task<UpdateCheckResult> CheckForUpdatesAsync(
         Version currentVersion, CancellationToken cancellationToken)
@@ -176,12 +323,12 @@ public sealed class UpdateCheckService
             if (asset.ValueKind != JsonValueKind.Object)
                 continue;
             var name = GetString(asset, "name") ?? "";
-            var url = SafeHttpsUrl(GetString(asset, "browser_download_url"));
-            if (url is null || !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            var url = GetString(asset, "browser_download_url");
+            if (!IsTrustedInstallerDownloadUrl(url))
                 continue;
             if (name.StartsWith("PaneDock-Setup-", StringComparison.OrdinalIgnoreCase))
-                return url;
-            fallbackExe ??= url;
+                return url!.Trim();
+            fallbackExe ??= url!.Trim();
         }
         return fallbackExe;
     }
@@ -203,6 +350,16 @@ public sealed class UpdateCheckService
         element.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String
             ? prop.GetString()
             : null;
+
+    private static HttpClient CreateInstallerHttpClient()
+    {
+        var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("PaneDock", "1.0"));
+        return client;
+    }
+
+    private static Task<HttpResponseMessage> FetchInstallerResponseAsync(string url, CancellationToken token) =>
+        SharedInstallerHttpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
 
     private static async Task<string> FetchGitHubReleasesJsonAsync(CancellationToken token)
     {

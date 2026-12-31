@@ -17,6 +17,7 @@ public sealed class WorkspaceSession
     public WindowPlacementSession? WindowPlacement { get; set; }
     public DateTime? LastUpdateCheckUtc { get; set; }
     public string? LatestKnownVersion { get; set; }
+    public string? SkippedUpdateVersion { get; set; }
     public List<string> PinnedFolders { get; set; } = [];
     public List<WorkspaceProfile> Profiles { get; set; } = [];
     public List<PaneSession> Panes { get; set; } = [];
