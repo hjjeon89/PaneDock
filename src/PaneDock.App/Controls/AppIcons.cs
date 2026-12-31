@@ -66,7 +66,8 @@ public static class AppIcons
         "IconZip",
         "IconChartBar",
         "IconThumbnails",
-        "IconHiddenFiles"
+        "IconHiddenFiles",
+        "IconSettings"
     ];
 
     public static ImageSource? Get(string resourceKey) =>

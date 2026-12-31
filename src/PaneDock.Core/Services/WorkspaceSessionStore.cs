@@ -88,6 +88,10 @@ public sealed class WorkspaceSessionStore
             Layout = layout,
             ActivePaneNumber = activePaneNumber,
             IsDarkTheme = session.IsDarkTheme,
+            IsFolderTreeVisible = session.IsFolderTreeVisible,
+            FolderTreeWidth = SafeSidebarWidth(session.FolderTreeWidth, 180, 460, 230),
+            IsPreviewVisible = session.IsPreviewVisible,
+            PreviewWidth = SafeSidebarWidth(session.PreviewWidth, 240, 680, 360),
             WindowPlacement = SafeWindowPlacement(session.WindowPlacement),
             LastUpdateCheckUtc = SafeUtcTimestamp(session.LastUpdateCheckUtc),
             LatestKnownVersion = SafeVersionString(session.LatestKnownVersion),
@@ -190,6 +194,9 @@ public sealed class WorkspaceSessionStore
 
     private static double SafeRatio(double value) =>
         double.IsFinite(value) ? Math.Clamp(value, 0.1, 0.9) : 0.5;
+
+    private static double SafeSidebarWidth(double value, double min, double max, double fallback) =>
+        double.IsFinite(value) && value > 0 ? Math.Clamp(value, min, max) : fallback;
 
     private static List<double>? SafeRowWeights(List<double>? weights)
     {

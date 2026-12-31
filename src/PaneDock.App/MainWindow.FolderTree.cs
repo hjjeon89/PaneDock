@@ -44,7 +44,20 @@ public partial class MainWindow
             UpdateSharedFolderTreeHeader();
             _ = SyncSharedFolderTreeAsync();
         }
+        ScheduleSessionSave();
     }
+
+    private void FolderTreeSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    {
+        if (FolderTreeToggleButton.IsChecked == true && FolderTreeColumn.ActualWidth >= 120)
+            _sharedFolderTreeWidth = Math.Clamp(FolderTreeColumn.ActualWidth, 180, 460);
+        ScheduleSessionSave();
+    }
+
+    private double CaptureFolderTreeWidth() =>
+        FolderTreeToggleButton.IsChecked == true && FolderTreeColumn.ActualWidth >= 120
+            ? Math.Clamp(FolderTreeColumn.ActualWidth, 180, 460)
+            : Math.Clamp(_sharedFolderTreeWidth, 180, 460);
 
     private void ToggleSharedFolderTreeFocus()
     {
@@ -222,9 +235,24 @@ public partial class MainWindow
 
         if (version != node.Version)
             return;
+
+        var isNetwork = NetworkPathService.IsNetworkPath(node.FolderPath);
+        var entries = await Task.Run(() =>
+            folders.Select(folder => (
+                Folder: folder,
+                IsGitRepo: !isNetwork && GitStatusService.IsLocalRepositoryRoot(folder.FullName)
+            )).ToArray());
+
+        if (version != node.Version)
+            return;
+
         node.Items.Clear();
-        foreach (var folder in folders)
-            node.Items.Add(new SharedFolderNode(folder.FullName, folder.Name));
+        foreach (var entry in entries)
+            node.Items.Add(new SharedFolderNode(
+                entry.Folder.FullName,
+                entry.Folder.Name,
+                isDrive: false,
+                isGitRepository: entry.IsGitRepo));
     }
 
     private void SharedFolderTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -307,15 +335,27 @@ public partial class MainWindow
 
     private sealed class SharedFolderNode : TreeViewItem
     {
+        private static readonly Brush GitBadgeBackground = CreateFrozenBrush(0x1F, 0xF9, 0x73, 0x16);
+        private static readonly Brush GitBadgeBorder = CreateFrozenBrush(0x66, 0xF9, 0x73, 0x16);
+
+        private static SolidColorBrush CreateFrozenBrush(byte a, byte r, byte g, byte b)
+        {
+            var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+            brush.Freeze();
+            return brush;
+        }
+
         private readonly Image _icon;
         public string FolderPath { get; }
+        public bool IsGitRepository { get; }
         public Task? LoadTask { get; set; }
         public int Version { get; set; }
 
-        public SharedFolderNode(string path, string name, bool isDrive = false)
+        public SharedFolderNode(string path, string name, bool isDrive = false, bool isGitRepository = false)
         {
             FolderPath = path;
-            ToolTip = path;
+            IsGitRepository = isGitRepository;
+            ToolTip = isGitRepository ? $"{path}\nGit 저장소" : path;
 
             _icon = AppIcons.Create(isDrive ? "IconPc" : "IconFolder", 14, new Thickness(0, 0, 6, 0));
             var label = new TextBlock
@@ -327,9 +367,35 @@ public partial class MainWindow
             };
             label.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
 
-            var header = new StackPanel { Orientation = Orientation.Horizontal };
+            var header = new Grid();
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Grid.SetColumn(_icon, 0);
             header.Children.Add(_icon);
+
+            Grid.SetColumn(label, 1);
             header.Children.Add(label);
+
+            if (isGitRepository)
+            {
+                var badge = new Border
+                {
+                    Background = GitBadgeBackground,
+                    BorderBrush = GitBadgeBorder,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(3, 1, 3, 1),
+                    Margin = new Thickness(6, 0, 2, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    ToolTip = "Git 저장소",
+                    Child = AppIcons.Create("IconGitBranch", 11)
+                };
+                Grid.SetColumn(badge, 2);
+                header.Children.Add(badge);
+            }
+
             Header = header;
 
             if (!isDrive)

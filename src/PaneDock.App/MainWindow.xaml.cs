@@ -67,6 +67,8 @@ public partial class MainWindow : Window
     private string? _previewHashTargetPath;
     private bool _updatingPreviewOptionToggles;
     private bool _previewOperationRunning;
+    private double _previewWidth = 360;
+    private bool _updatingSettingsControls;
     private readonly Version _appVersion;
     private readonly GitEnvironmentInfo _gitEnvironment =
         GitCommandService.DetectEnvironment(ReadTortoiseGitProcPathFromRegistry);
@@ -110,6 +112,12 @@ public partial class MainWindow : Window
         if (e.Key == Key.Escape && FolderBreakdownPopup.IsOpen)
         {
             FolderBreakdownPopup.IsOpen = false;
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape && SettingsPopup.IsOpen)
+        {
+            SettingsPopup.IsOpen = false;
             e.Handled = true;
             return;
         }
@@ -346,12 +354,20 @@ public partial class MainWindow : Window
             };
         }
 
+        _sharedFolderTreeWidth = session?.FolderTreeWidth ?? 230;
+        _previewWidth = session?.PreviewWidth ?? 360;
+
         ApplyLayout(session?.Layout ?? _layout);
         var activePaneNumber = session?.ActivePaneNumber ?? 1;
         SetActivePane(_panes[Math.Clamp(activePaneNumber - 1, 0, _panes.Length - 1)]);
+        if (session?.IsFolderTreeVisible == true)
+            FolderTreeToggleButton.IsChecked = true;
+        if (session?.IsPreviewVisible == true)
+            PreviewToggleButton.IsChecked = true;
         RefreshBookmarksUi();
         RefreshProfilesUi();
         _initializing = false;
+        Application.Current.SessionEnding += Application_SessionEnding;
         LocationChanged += (_, _) => ScheduleSessionSave();
         SizeChanged += (_, _) =>
         {
@@ -390,11 +406,15 @@ public partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
+            Application.Current.SessionEnding -= Application_SessionEnding;
             _updateCheckCancellation.Dispose();
             foreach (var pane in _panes)
                 pane.Dispose();
         };
     }
+
+    private void Application_SessionEnding(object sender, SessionEndingCancelEventArgs e) =>
+        SaveSession();
 
     private void FeatureGuide_Click(object sender, RoutedEventArgs e)
     {
@@ -403,6 +423,7 @@ public partial class MainWindow : Window
         BookmarksPopup.IsOpen = false;
         GitMenuPopup.IsOpen = false;
         ProfilesPopup.IsOpen = false;
+        SettingsPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
 
@@ -439,6 +460,7 @@ public partial class MainWindow : Window
         BookmarksPopup.IsOpen = false;
         GitMenuPopup.IsOpen = false;
         ProfilesPopup.IsOpen = false;
+        SettingsPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
 
@@ -528,10 +550,93 @@ public partial class MainWindow : Window
         BookmarksPopup.IsOpen = false;
         GitMenuPopup.IsOpen = false;
         ProfilesPopup.IsOpen = false;
+        SettingsPopup.IsOpen = false;
         if (!SearchPanel.IsDeletionRunning)
             SearchPopup.IsOpen = false;
         ShortcutHelpScroll.ScrollToTop();
         ShortcutHelpPopup.IsOpen = true;
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        if (SettingsPopup.IsOpen)
+        {
+            SettingsPopup.IsOpen = false;
+            return;
+        }
+
+        FolderBreakdownPopup.IsOpen = false;
+        ShortcutHelpPopup.IsOpen = false;
+        BookmarksPopup.IsOpen = false;
+        GitMenuPopup.IsOpen = false;
+        ProfilesPopup.IsOpen = false;
+        if (!SearchPanel.IsDeletionRunning)
+            SearchPopup.IsOpen = false;
+
+        RefreshSettingsUi();
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (!_closing)
+                SettingsPopup.IsOpen = true;
+        }, DispatcherPriority.Background);
+    }
+
+    private void SettingsClose_Click(object sender, RoutedEventArgs e) =>
+        SettingsPopup.IsOpen = false;
+
+    private void SettingsPopup_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            SettingsPopup.IsOpen = false;
+            e.Handled = true;
+        }
+    }
+
+    private void RefreshSettingsUi()
+    {
+        _updatingSettingsControls = true;
+        try
+        {
+            var enabled = WindowsStartupRegistration.IsEnabled();
+            var exePath = WindowsStartupRegistration.GetCurrentExecutablePath();
+            AutoStartCheckBox.IsChecked = enabled;
+            AutoStartCheckBox.IsEnabled = enabled || !string.IsNullOrWhiteSpace(exePath);
+            AutoStartStatusText.Text = enabled
+                ? "자동 실행 사용 중 (Windows 로그인 시 자동 시작)"
+                : !string.IsNullOrWhiteSpace(exePath)
+                    ? "자동 실행 꺼짐"
+                    : "실행 파일(PaneDock.exe) 경로를 찾을 수 없음";
+            AutoStartStatusText.ToolTip = exePath;
+        }
+        finally
+        {
+            _updatingSettingsControls = false;
+        }
+    }
+
+    private void AutoStartCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_updatingSettingsControls || _initializing)
+            return;
+
+        var desired = AutoStartCheckBox.IsChecked == true;
+        if (!WindowsStartupRegistration.TrySetEnabled(desired, out var error))
+        {
+            _updatingSettingsControls = true;
+            AutoStartCheckBox.IsChecked = !desired;
+            _updatingSettingsControls = false;
+            MessageBox.Show(this,
+                $"Windows 시작 프로그램 설정을 변경하지 못했습니다.\n\n{error}",
+                "PaneDock 환경 설정", MessageBoxButton.OK, MessageBoxImage.Warning);
+            RefreshSettingsUi();
+            return;
+        }
+
+        RefreshSettingsUi();
+        UpdateActivityText(desired
+            ? "Windows 시작 시 자동 실행을 켰습니다."
+            : "Windows 시작 시 자동 실행을 껐습니다.");
     }
 
     private sealed record PinnedFolderViewItem(
@@ -2297,6 +2402,10 @@ public partial class MainWindow : Window
                 Layout = _layout,
                 ActivePaneNumber = _activePane?.Number ?? 1,
                 IsDarkTheme = !_lightTheme,
+                IsFolderTreeVisible = FolderTreeToggleButton.IsChecked == true,
+                FolderTreeWidth = CaptureFolderTreeWidth(),
+                IsPreviewVisible = PreviewToggleButton.IsChecked == true,
+                PreviewWidth = CapturePreviewWidth(),
                 LayoutRatios = _layoutRatios.ToDictionary(
                     pair => pair.Key, pair => pair.Value.Clone()),
                 WindowPlacement = CaptureWindowPlacement(),
@@ -2578,8 +2687,11 @@ public partial class MainWindow : Window
             return;
 
         var open = PreviewToggleButton.IsChecked == true;
+        if (!open && PreviewColumn.ActualWidth >= 180)
+            _previewWidth = Math.Clamp(PreviewColumn.ActualWidth, 240, 680);
+
         PreviewSplitterColumn.Width = open ? new GridLength(6) : new GridLength(0);
-        PreviewColumn.Width = open ? new GridLength(360) : new GridLength(0);
+        PreviewColumn.Width = open ? new GridLength(_previewWidth) : new GridLength(0);
         PreviewSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         PreviewSurface.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
 
@@ -2600,7 +2712,21 @@ public partial class MainWindow : Window
             PreviewArchiveGrid.ItemsSource = null;
             PreviewArchiveHost.Visibility = Visibility.Collapsed;
         }
+
+        ScheduleSessionSave();
     }
+
+    private void PreviewSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    {
+        if (PreviewToggleButton.IsChecked == true && PreviewColumn.ActualWidth >= 180)
+            _previewWidth = Math.Clamp(PreviewColumn.ActualWidth, 240, 680);
+        ScheduleSessionSave();
+    }
+
+    private double CapturePreviewWidth() =>
+        PreviewToggleButton.IsChecked == true && PreviewColumn.ActualWidth >= 180
+            ? Math.Clamp(PreviewColumn.ActualWidth, 240, 680)
+            : Math.Clamp(_previewWidth, 240, 680);
 
     private void PreviewOptionToggle_Changed(object sender, RoutedEventArgs e)
     {

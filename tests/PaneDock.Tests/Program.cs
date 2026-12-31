@@ -457,6 +457,10 @@ try
         Layout = PaneLayout.FourGrid,
         ActivePaneNumber = 3,
         IsDarkTheme = true,
+        IsFolderTreeVisible = true,
+        FolderTreeWidth = 285,
+        IsPreviewVisible = true,
+        PreviewWidth = 420,
         WindowPlacement = new WindowPlacementSession
         {
             Left = 125, Top = 85, Width = 1440, Height = 900, IsMaximized = true
@@ -491,6 +495,10 @@ try
     Assert(restored!.Layout == PaneLayout.FourGrid && restored.ActivePaneNumber == 3,
         "패널 구성과 활성 패널 복원 실패");
     Assert(restored.IsDarkTheme, "Dark 테마 저장/로드 실패");
+    Assert(restored.IsFolderTreeVisible && Math.Abs(restored.FolderTreeWidth - 285) < 1e-8,
+        "공유 폴더 트리 표시 상태 및 너비 복원 실패");
+    Assert(restored.IsPreviewVisible && Math.Abs(restored.PreviewWidth - 420) < 1e-8,
+        "미리보기 패널 표시 상태 및 너비 복원 실패");
     Assert(restored.WindowPlacement is { IsMaximized: true, Left: 125, Top: 85,
         Width: 1440, Height: 900 }, "창 위치/크기/최대화 상태 왕복 저장 실패");
     Assert(restored.LayoutRatios.Count == 4 && Math.Abs(restored.LayoutRatios[PaneLayout.TwoColumns].FirstColumn - 0.32) < 1e-8,
@@ -534,6 +542,8 @@ try
 
     var sanitized = WorkspaceSessionStore.Normalize(new WorkspaceSession
     {
+        FolderTreeWidth = 0,
+        PreviewWidth = 2000,
         LayoutRatios = new Dictionary<PaneLayout, PaneSplitRatios>
         {
             [PaneLayout.TwoColumns] = new() { FirstColumn = 0.02, FirstRow = 0.99 },
@@ -554,6 +564,9 @@ try
         "비정상 RowWeights가 제거되지 않음");
     Assert(sanitized.LayoutRatios[PaneLayout.FourRows].RowWeights is { Count: 3 },
         "정상 RowWeights가 보존되지 않음");
+    Assert(Math.Abs(sanitized.FolderTreeWidth - 230) < 1e-8
+        && Math.Abs(sanitized.PreviewWidth - 680) < 1e-8,
+        "사이드바 너비 기본값/상한 보정 실패");
 
     var unsafeWindow = WorkspaceSessionStore.Normalize(new WorkspaceSession
     {

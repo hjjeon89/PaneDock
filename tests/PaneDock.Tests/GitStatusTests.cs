@@ -224,6 +224,38 @@ public sealed class GitStatusTests
         }
     }
 
+    [TestMethod]
+    public void IsLocalRepositoryRootDetectsOnlyDirectGitRootsAndSkipsNetworkPaths()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "PaneDock-gitroot-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var repoDir = Path.Combine(root, "repo-dir");
+            var subDir = Path.Combine(repoDir, "sub");
+            var worktreeDir = Path.Combine(root, "worktree-dir");
+            var plainDir = Path.Combine(root, "plain-dir");
+
+            Directory.CreateDirectory(Path.Combine(repoDir, ".git"));
+            Directory.CreateDirectory(subDir);
+            Directory.CreateDirectory(worktreeDir);
+            File.WriteAllText(Path.Combine(worktreeDir, ".git"), "gitdir: ../repo-dir/.git/worktrees/wt");
+            Directory.CreateDirectory(plainDir);
+
+            Assert.IsTrue(GitStatusService.IsLocalRepositoryRoot(repoDir));
+            Assert.IsFalse(GitStatusService.IsLocalRepositoryRoot(subDir));
+            Assert.IsTrue(GitStatusService.IsLocalRepositoryRoot(worktreeDir));
+            Assert.IsFalse(GitStatusService.IsLocalRepositoryRoot(plainDir));
+            Assert.IsFalse(GitStatusService.IsLocalRepositoryRoot(""));
+            Assert.IsFalse(GitStatusService.IsLocalRepositoryRoot(ExplorerLocations.ThisPc));
+            Assert.IsFalse(GitStatusService.IsLocalRepositoryRoot(@"\\server\share\repo"));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static bool CanRunGit()
     {
         try

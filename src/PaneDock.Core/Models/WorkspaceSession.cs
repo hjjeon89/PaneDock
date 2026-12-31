@@ -8,6 +8,10 @@ public sealed class WorkspaceSession
     public int ActivePaneNumber { get; set; } = 1;
     // False by default to retain Light on first launch and for old saved sessions.
     public bool IsDarkTheme { get; set; }
+    public bool IsFolderTreeVisible { get; set; }
+    public double FolderTreeWidth { get; set; } = 230;
+    public bool IsPreviewVisible { get; set; }
+    public double PreviewWidth { get; set; } = 360;
     // Separate ratios per layout, so switching between layouts does not discard sizing.
     public Dictionary<PaneLayout, PaneSplitRatios> LayoutRatios { get; set; } = [];
     public WindowPlacementSession? WindowPlacement { get; set; }

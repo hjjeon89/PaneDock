@@ -93,11 +93,18 @@
                     </Grid>
                 </Button>
                 <Button x:Name="ShortcutHelpButton" Width="30" Height="28" MinHeight="0"
-                        Padding="0" Margin="0,0,8,0"
+                        Padding="0" Margin="0,0,6,0"
                         ToolTip="단축키 도움말 (F1)"
                         AutomationProperties.Name="단축키 도움말"
                         Click="ShortcutHelp_Click">
                     <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Source="{StaticResource IconHelp}"/>
+                </Button>
+                <Button x:Name="SettingsButton" Width="30" Height="28" MinHeight="0"
+                        Padding="0" Margin="0,0,8,0"
+                        ToolTip="환경 설정 (Windows 시작 시 자동 실행)"
+                        AutomationProperties.Name="환경 설정"
+                        Click="Settings_Click">
+                    <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Source="{StaticResource IconSettings}"/>
                 </Button>
                 <Button x:Name="ThemeButton" ToolTip="현재 Light · Dark로 변경"
                          Click="Theme_Click" Margin="0,0,10,0" VerticalAlignment="Center" Padding="12,4">
@@ -509,12 +516,14 @@
             <GridSplitter Grid.Column="1" x:Name="FolderTreeSplitter"
                           Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch"
                           Background="Transparent" ResizeDirection="Columns"
-                          Visibility="Collapsed"/>
+                          Visibility="Collapsed"
+                          DragCompleted="FolderTreeSplitter_DragCompleted"/>
             <Grid Grid.Column="2" x:Name="PaneHost" Margin="0,4,0,8"/>
             <GridSplitter Grid.Column="3" x:Name="PreviewSplitter"
                           Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch"
                           Background="Transparent" ResizeDirection="Columns"
-                          Visibility="Collapsed"/>
+                          Visibility="Collapsed"
+                          DragCompleted="PreviewSplitter_DragCompleted"/>
             <Border Grid.Column="4" x:Name="PreviewSurface" Visibility="Collapsed"
                     MinWidth="240" MaxWidth="680" Margin="0,4,0,8"
                     Background="{DynamicResource PanelBackground}"
@@ -1296,6 +1305,53 @@
                                Foreground="{DynamicResource TextSecondary}"
                                TextWrapping="Wrap"
                                Text="※ 선택 파일 명령은 파일 목록에 포커스가 있을 때 사용합니다. 주소창·필터 입력 중에는 기본 텍스트 편집 단축키가 적용됩니다."/>
+                </Grid>
+            </Border>
+        </Popup>
+        <Popup x:Name="SettingsPopup" Placement="Bottom" StaysOpen="False"
+               AllowsTransparency="True" VerticalOffset="6" HorizontalOffset="-260"
+               PlacementTarget="{Binding ElementName=SettingsButton}">
+            <Border Width="340" Padding="14" CornerRadius="9"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    Background="{DynamicResource CardBackground}"
+                    PreviewKeyDown="SettingsPopup_PreviewKeyDown">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Content="×"
+                                Width="28" Height="28" MinHeight="0" Padding="0"
+                                ToolTip="설정 닫기 (Esc)"
+                                AutomationProperties.Name="설정 닫기"
+                                Click="SettingsClose_Click"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="16" Height="16" Margin="0,0,6,0" Source="{StaticResource IconSettings}"/>
+                            <TextBlock Text="환경 설정" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimary}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Grid.Row="1" Padding="10" CornerRadius="6"
+                            Background="{DynamicResource PanelBackground}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <StackPanel>
+                            <CheckBox x:Name="AutoStartCheckBox"
+                                      Content="Windows 시작 시 자동 실행"
+                                      FontSize="12.5" FontWeight="SemiBold"
+                                      Foreground="{DynamicResource TextPrimary}"
+                                      Checked="AutoStartCheckBox_Changed"
+                                      Unchecked="AutoStartCheckBox_Changed"/>
+                            <TextBlock Text="Windows 로그인 시 PaneDock을 자동으로 실행합니다. 종료 시 마지막 레이아웃·분할 비율·폴더 트리·탭 구성이 함께 복원됩니다."
+                                       FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondary}"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Grid.Row="2" x:Name="AutoStartStatusText"
+                               Margin="2,8,0,0" FontSize="11"
+                               Foreground="{DynamicResource TextSecondary}"
+                               Text="자동 실행 꺼짐"/>
                 </Grid>
             </Border>
         </Popup>

@@ -53,6 +53,14 @@ function Unregister-PaneDockInstallation([string] $Root) {
     if ((Get-PaneDockRegisteredRoot) -eq $Root) {
         Remove-Item -LiteralPath $script:PaneDockUninstallKey
     }
+    $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    if (Test-Path -LiteralPath $runKey) {
+        $runCommand = (Get-ItemProperty -LiteralPath $runKey -Name 'PaneDock' -ErrorAction SilentlyContinue).PaneDock
+        $exePath = Join-Path $Root 'PaneDock.exe'
+        if ($runCommand -and $runCommand -like "*$exePath*") {
+            Remove-ItemProperty -LiteralPath $runKey -Name 'PaneDock' -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 function Get-PaneDockUninstallArguments([string] $Root) {

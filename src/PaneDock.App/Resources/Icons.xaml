@@ -857,4 +857,19 @@
         </DrawingImage.Drawing>
     </DrawingImage>
 
+    <!-- Settings: slate gear + blue center ring -->
+    <DrawingImage x:Key="IconSettings">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L16,0 L16,16 L0,16 Z"/>
+                <GeometryDrawing Brush="#CBD5E1" Geometry="M6.8,1.6 L9.2,1.6 L9.6,3.1 L10.9,3.7 L12.2,2.8 L13.8,4.4 L12.9,5.7 L13.5,7.0 L15.0,7.4 L15.0,9.6 L13.5,10.0 L12.9,11.3 L13.8,12.6 L12.2,14.2 L10.9,13.3 L9.6,13.9 L9.2,15.4 L6.8,15.4 L6.4,13.9 L5.1,13.3 L3.8,14.2 L2.2,12.6 L3.1,11.3 L2.5,10.0 L1.0,9.6 L1.0,7.4 L2.5,7.0 L3.1,5.7 L2.2,4.4 L3.8,2.8 L5.1,3.7 L6.4,3.1 Z">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#64748B" Thickness="1.1" LineJoin="Round"/>
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#3B82F6" Geometry="M8,6.0 A2.5,2.5 0 1 1 7.99,6.0 Z"/>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
 </ResourceDictionary>

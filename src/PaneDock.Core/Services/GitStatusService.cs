@@ -58,6 +58,30 @@ public sealed class GitStatusService
         }
     }
 
+    /// <summary>
+    /// Returns true only when <paramref name="directoryPath"/> itself is a local Git
+    /// repository or worktree root (contains a direct <c>.git</c> entry), skipping
+    /// network/UNC paths to avoid UI-adjacent stalls.
+    /// </summary>
+    public static bool IsLocalRepositoryRoot(string? directoryPath)
+    {
+        if (string.IsNullOrWhiteSpace(directoryPath)
+            || ExplorerLocations.IsThisPc(directoryPath)
+            || NetworkPathService.IsNetworkPath(directoryPath))
+            return false;
+
+        try
+        {
+            var git = Path.Combine(directoryPath, ".git");
+            return Directory.Exists(git) || File.Exists(git);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                   or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
     public static string? FindRepositoryRoot(string path)
     {
         try
