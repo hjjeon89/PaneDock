@@ -26,15 +26,6 @@
                 <RowDefinition Height="28"/>
             </Grid.RowDefinitions>
             <DockPanel Grid.Row="0" Background="{DynamicResource CardBackground}">
-                <ToggleButton x:Name="TreeToggle" DockPanel.Dock="Left"
-                              Width="28" Margin="4,3,0,3" ToolTip="폴더 트리"
-                              AutomationProperties.Name="폴더 트리"
-                              Background="{DynamicResource CardBackground}"
-                              Foreground="{DynamicResource TextPrimary}"
-                              BorderBrush="{DynamicResource BorderBrush}"
-                              Checked="TreeToggle_Changed" Unchecked="TreeToggle_Changed">
-                    <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Source="{StaticResource IconFolderOpen}"/>
-                </ToggleButton>
                 <TextBlock x:Name="PaneTitle" DockPanel.Dock="Left" VerticalAlignment="Center"
                            Margin="10,0" FontWeight="SemiBold"/>
                 <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Content="+"
@@ -221,27 +212,7 @@
                         ToolTip="필터 닫기 (Esc)" Click="ToggleFilter_Click"/>
             </Grid>
             <Grid Grid.Row="3">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="TreeColumn" Width="0" MaxWidth="230"/>
-                    <ColumnDefinition Width="3*"/>
-                </Grid.ColumnDefinitions>
-                <TreeView x:Name="FolderTree" Visibility="Collapsed" Margin="5,0,0,0"
-                          AllowDrop="True"
-                          PreviewDragEnter="FolderTree_DragOver"
-                          PreviewDragOver="FolderTree_DragOver"
-                          PreviewDrop="FolderTree_Drop"
-                          AutomationProperties.Name="폴더 탐색 트리"
-                          Background="{DynamicResource PanelBackground}"
-                          BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0"
-                           Foreground="{DynamicResource TextPrimary}"
-                           ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                           ScrollViewer.VerticalScrollBarVisibility="Auto"
-                           VirtualizingStackPanel.IsVirtualizing="True"
-                          VirtualizingStackPanel.VirtualizationMode="Recycling"
-                          TreeViewItem.Expanded="FolderTree_Expanded"
-                          SelectedItemChanged="FolderTree_SelectedItemChanged">
-                </TreeView>
-                <DataGrid x:Name="Files" Grid.Column="1" Margin="5,0"
+                <DataGrid x:Name="Files" Margin="5,0"
                        InputMethod.IsInputMethodEnabled="False"
                        AllowDrop="True"
                        PreviewMouseLeftButtonDown="Files_DragSourceMouseDown"
@@ -520,7 +491,7 @@
                     <DataGridTextColumn Header="생성 날짜" Binding="{Binding DisplayCreatedAt}" SortMemberPath="CreatedAt" Width="135"/>
                 </DataGrid.Columns>
                 </DataGrid>
-                <ListBox x:Name="Thumbnails" Grid.Column="1" Margin="5,0" Visibility="Collapsed"
+                <ListBox x:Name="Thumbnails" Margin="5,0" Visibility="Collapsed"
                          InputMethod.IsInputMethodEnabled="False"
                          AllowDrop="True"
                          SelectionMode="Extended"

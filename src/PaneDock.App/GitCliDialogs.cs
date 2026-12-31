@@ -13,6 +13,96 @@ namespace PaneDock.App;
 /// </summary>
 internal static class GitCliDialogs
 {
+    public static (string Url, string? FolderName)? ShowCloneDialog(
+        Window owner,
+        string destinationDirectory)
+    {
+        var dialog = CreateDialogWindow(owner, "Git Clone (저장소 복제)", 540, 290, minHeight: 260);
+        var root = new Grid { Margin = new Thickness(16) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var header = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+        header.Children.Add(CreatePrimaryText($"대상 위치: {destinationDirectory}", 13, FontWeights.SemiBold));
+        header.Children.Add(CreateSecondaryText("원격 Git 저장소 URL을 입력해 현재 폴더에 복제합니다.", 11, new Thickness(0, 3, 0, 0)));
+        Grid.SetRow(header, 0);
+        root.Children.Add(header);
+
+        var urlPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+        urlPanel.Children.Add(CreateSecondaryText("저장소 URL (HTTPS 또는 SSH)", 11, new Thickness(0, 0, 0, 4)));
+        var urlBox = new TextBox { Padding = new Thickness(8, 6, 8, 6), FontSize = 12 };
+        urlPanel.Children.Add(urlBox);
+        Grid.SetRow(urlPanel, 1);
+        root.Children.Add(urlPanel);
+
+        var folderPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+        folderPanel.Children.Add(CreateSecondaryText("대상 폴더 이름 (비우면 저장소 이름 자동 사용)", 11, new Thickness(0, 0, 0, 4)));
+        var folderBox = new TextBox { Padding = new Thickness(8, 6, 8, 6), FontSize = 12 };
+        folderPanel.Children.Add(folderBox);
+        Grid.SetRow(folderPanel, 2);
+        root.Children.Add(folderPanel);
+
+        var validationText = CreateSecondaryText("", 11, new Thickness(0, 0, 0, 10));
+        validationText.Foreground = Brushes.IndianRed;
+        Grid.SetRow(validationText, 3);
+        root.Children.Add(validationText);
+
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var cloneButton = new Button { Content = "Clone 실행", MinWidth = 96, IsDefault = true, IsEnabled = false };
+        cloneButton.SetResourceReference(Control.BorderBrushProperty, "AccentBrush");
+        var cancelButton = new Button { Content = "취소", MinWidth = 76, IsCancel = true, Margin = new Thickness(6, 2, 0, 2) };
+        cloneButton.Click += (_, _) => dialog.DialogResult = true;
+        footer.Children.Add(cloneButton);
+        footer.Children.Add(cancelButton);
+        Grid.SetRow(footer, 4);
+        root.Children.Add(footer);
+
+        var folderEditedByUser = false;
+        var syncingFolder = false;
+
+        void RefreshValidation()
+        {
+            var error = GitCommandService.ValidateCloneInputs(urlBox.Text, folderBox.Text);
+            validationText.Text = error ?? "";
+            validationText.Visibility = error is null ? Visibility.Collapsed : Visibility.Visible;
+            cloneButton.IsEnabled = error is null;
+        }
+
+        urlBox.TextChanged += (_, _) =>
+        {
+            if (!folderEditedByUser)
+            {
+                syncingFolder = true;
+                folderBox.Text = GitCommandService.SuggestCloneDirectoryName(urlBox.Text);
+                syncingFolder = false;
+            }
+            RefreshValidation();
+        };
+
+        folderBox.TextChanged += (_, _) =>
+        {
+            if (!syncingFolder)
+                folderEditedByUser = !string.IsNullOrWhiteSpace(folderBox.Text);
+            RefreshValidation();
+        };
+
+        dialog.Content = root;
+        dialog.Loaded += (_, _) =>
+        {
+            RefreshValidation();
+            urlBox.Focus();
+        };
+
+        if (dialog.ShowDialog() != true)
+            return null;
+
+        var trimmedFolder = string.IsNullOrWhiteSpace(folderBox.Text) ? null : folderBox.Text.Trim();
+        return (urlBox.Text.Trim(), trimmedFolder);
+    }
+
     public static async Task<(string Message, bool StageAll)?> ShowCommitDialogAsync(
         Window owner,
         string gitCliPath,

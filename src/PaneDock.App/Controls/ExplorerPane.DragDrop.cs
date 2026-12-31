@@ -319,14 +319,6 @@ public partial class ExplorerPane
         return SelectedTab?.Path;
     }
 
-    private string? GetTreeDropFolder(DragEventArgs e)
-    {
-        if (e.OriginalSource is DependencyObject origin
-            && FindParent<FolderNode>(origin) is { } node)
-            return node.FolderPath;
-        return SelectedTab?.Path;
-    }
-
     private static string? GetTabDropFolder(TabItem tabItem) =>
         tabItem.Tag is ExplorerTab tab
             ? string.IsNullOrEmpty(tab.Path) ? tab.RequestedPath : tab.Path
@@ -348,12 +340,26 @@ public partial class ExplorerPane
             ShowFileDropEffect(e, SelectedTab?.Path);
     }
 
-    private void FolderTree_DragOver(object sender, DragEventArgs e)
+    internal void HandleExternalFolderDragOver(DragEventArgs e, string? targetFolder)
     {
         if (IsInternalTabDrag(e))
-            ShowTabTransferEffect(e, null);
-        else
-            ShowFileDropEffect(e, GetTreeDropFolder(e));
+        {
+            e.Effects = DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+        ShowFileDropEffect(e, targetFolder);
+    }
+
+    internal Task HandleExternalFolderDropAsync(DragEventArgs e, string? targetFolder, UIElement placementTarget)
+    {
+        if (IsInternalTabDrag(e))
+        {
+            e.Handled = true;
+            e.Effects = DragDropEffects.None;
+            return Task.CompletedTask;
+        }
+        return HandleFileDropAsync(e, targetFolder, placementTarget);
     }
 
     private void Tab_DragOver(object sender, DragEventArgs e)
@@ -412,14 +418,6 @@ public partial class ExplorerPane
             await HandleFileDropAsync(e, SelectedTab?.Path);
     }
 
-    private async void FolderTree_Drop(object sender, DragEventArgs e)
-    {
-        if (IsInternalTabDrag(e))
-            DropInternalTab(e, null);
-        else
-            await HandleFileDropAsync(e, GetTreeDropFolder(e));
-    }
-
     private async void Tab_Drop(object sender, DragEventArgs e)
     {
         if (IsInternalTabDrag(e))
@@ -428,7 +426,7 @@ public partial class ExplorerPane
             await HandleFileDropAsync(e, sender is TabItem tab ? GetTabDropFolder(tab) : null);
     }
 
-    private async Task HandleFileDropAsync(DragEventArgs e, string? target)
+    private async Task HandleFileDropAsync(DragEventArgs e, string? target, UIElement? placementTarget = null)
     {
         var isRightDrag = _isRightButtonDrop || (e.KeyStates & DragDropKeyStates.RightMouseButton) != 0;
         _isRightButtonDrop = false;
@@ -442,7 +440,8 @@ public partial class ExplorerPane
         // from Drop, because the COM IDataObject becomes invalid afterwards.
         var sources = GetDropPaths(e);
         var allowed = e.AllowedEffects;
-        var dropPos = e.GetPosition(this);
+        var anchor = placementTarget ?? this;
+        var dropPos = e.GetPosition(anchor);
         e.Handled = true;
         e.Effects = DragDropEffects.None;
 
@@ -465,16 +464,16 @@ public partial class ExplorerPane
         }
 
         _ = Dispatcher.BeginInvoke(
-            () => ShowRightDropContextMenu(sources, target, canCopy, canMove, canLink, dropPos),
+            () => ShowRightDropContextMenu(sources, target, canCopy, canMove, canLink, dropPos, anchor),
             DispatcherPriority.Input);
     }
 
     private void ShowRightDropContextMenu(
-        string[] sources, string target, bool canCopy, bool canMove, bool canLink, Point dropPos)
+        string[] sources, string target, bool canCopy, bool canMove, bool canLink, Point dropPos, UIElement placementTarget)
     {
         var menu = new ContextMenu
         {
-            PlacementTarget = this,
+            PlacementTarget = placementTarget,
             Placement = PlacementMode.RelativePoint,
             HorizontalOffset = dropPos.X,
             VerticalOffset = dropPos.Y

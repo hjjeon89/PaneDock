@@ -17,13 +17,13 @@ public sealed class ToolbarAndKnownFolderTests
     [TestMethod]
     public void MainToolbarPolicy_WideAndMediumWindow_ShowsFullActionLabels()
     {
-        foreach (var width in new[] { 1300.0, 1050.0, 880.0 })
+        foreach (var width in new[] { 1300.0, 1050.0, 920.0 })
         {
             var normal = ToolbarLayoutPolicy.ComputeMainToolbar(width, compareActive: false);
             Assert.IsFalse(normal.CompactActionButtons);
         }
 
-        foreach (var width in new[] { 1350.0, 1150.0, 1030.0 })
+        foreach (var width in new[] { 1350.0, 1150.0, 1080.0 })
         {
             var compare = ToolbarLayoutPolicy.ComputeMainToolbar(width, compareActive: true);
             Assert.IsFalse(compare.CompactActionButtons);
@@ -34,13 +34,13 @@ public sealed class ToolbarAndKnownFolderTests
     public void MainToolbarPolicy_NarrowWindow_CompactsActionButtons()
     {
         var minWindowInnerWidth = 728; // MinWidth 760 minus outer Grid Margin 16*2
-        foreach (var width in new[] { minWindowInnerWidth, 879.0 })
+        foreach (var width in new[] { minWindowInnerWidth, 919.0 })
         {
             var normal = ToolbarLayoutPolicy.ComputeMainToolbar(width, compareActive: false);
             Assert.IsTrue(normal.CompactActionButtons);
         }
 
-        foreach (var width in new[] { 980.0, 1029.0 })
+        foreach (var width in new[] { 980.0, 1079.0 })
         {
             var compare = ToolbarLayoutPolicy.ComputeMainToolbar(width, compareActive: true);
             Assert.IsTrue(compare.CompactActionButtons);
@@ -73,23 +73,23 @@ public sealed class ToolbarAndKnownFolderTests
         var compact = new MainToolbarLayoutState(CompactActionButtons: true);
         var expanded = new MainToolbarLayoutState(CompactActionButtons: false);
 
-        // Normal mode: Compact -> Expanded requires crossing 880 + 24 = 904
-        Assert.AreEqual(compact, ToolbarLayoutPolicy.ComputeMainToolbar(880, compareActive: false, compact));
-        Assert.AreEqual(compact, ToolbarLayoutPolicy.ComputeMainToolbar(903, compareActive: false, compact));
-        Assert.AreEqual(expanded, ToolbarLayoutPolicy.ComputeMainToolbar(904, compareActive: false, compact));
+        // Normal mode: Compact -> Expanded requires crossing 920 + 24 = 944
+        Assert.AreEqual(compact, ToolbarLayoutPolicy.ComputeMainToolbar(920, compareActive: false, compact));
+        Assert.AreEqual(compact, ToolbarLayoutPolicy.ComputeMainToolbar(943, compareActive: false, compact));
+        Assert.AreEqual(expanded, ToolbarLayoutPolicy.ComputeMainToolbar(944, compareActive: false, compact));
 
-        // Normal mode: Expanded -> Compact happens below 880
-        Assert.AreEqual(expanded, ToolbarLayoutPolicy.ComputeMainToolbar(880, compareActive: false, expanded));
-        Assert.AreEqual(compact, ToolbarLayoutPolicy.ComputeMainToolbar(879, compareActive: false, expanded));
+        // Normal mode: Expanded -> Compact happens below 920
+        Assert.AreEqual(expanded, ToolbarLayoutPolicy.ComputeMainToolbar(920, compareActive: false, expanded));
+        Assert.AreEqual(compact, ToolbarLayoutPolicy.ComputeMainToolbar(919, compareActive: false, expanded));
 
-        // Compare mode: Compact -> Expanded requires crossing 1030 + 24 = 1054
-        Assert.AreEqual(compact, ToolbarLayoutPolicy.ComputeMainToolbar(1030, compareActive: true, compact));
-        Assert.AreEqual(compact, ToolbarLayoutPolicy.ComputeMainToolbar(1053, compareActive: true, compact));
-        Assert.AreEqual(expanded, ToolbarLayoutPolicy.ComputeMainToolbar(1054, compareActive: true, compact));
+        // Compare mode: Compact -> Expanded requires crossing 1080 + 24 = 1104
+        Assert.AreEqual(compact, ToolbarLayoutPolicy.ComputeMainToolbar(1080, compareActive: true, compact));
+        Assert.AreEqual(compact, ToolbarLayoutPolicy.ComputeMainToolbar(1103, compareActive: true, compact));
+        Assert.AreEqual(expanded, ToolbarLayoutPolicy.ComputeMainToolbar(1104, compareActive: true, compact));
 
-        // Compare mode: Expanded -> Compact happens below 1030
-        Assert.AreEqual(expanded, ToolbarLayoutPolicy.ComputeMainToolbar(1030, compareActive: true, expanded));
-        Assert.AreEqual(compact, ToolbarLayoutPolicy.ComputeMainToolbar(1029, compareActive: true, expanded));
+        // Compare mode: Expanded -> Compact happens below 1080
+        Assert.AreEqual(expanded, ToolbarLayoutPolicy.ComputeMainToolbar(1080, compareActive: true, expanded));
+        Assert.AreEqual(compact, ToolbarLayoutPolicy.ComputeMainToolbar(1079, compareActive: true, expanded));
     }
 
     [TestMethod]

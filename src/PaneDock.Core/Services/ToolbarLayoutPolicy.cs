@@ -11,8 +11,8 @@ public readonly record struct MainToolbarLayoutState(bool CompactActionButtons);
 /// </summary>
 public static class ToolbarLayoutPolicy
 {
-    public const double CompactActionsThreshold = 880;
-    public const double CompactActionsCompareThreshold = 1030;
+    public const double CompactActionsThreshold = 920;
+    public const double CompactActionsCompareThreshold = 1080;
     public const double PaneCompactShortcutsThreshold = 570;
     public const double Hysteresis = 24;
 

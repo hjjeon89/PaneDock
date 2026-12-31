@@ -12,6 +12,12 @@ namespace PaneDock.Core.Services;
 public static class GitCommandService
 {
     private static readonly TimeSpan DefaultCliTimeout = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan CloneCliTimeout = TimeSpan.FromMinutes(10);
+
+    private static readonly IReadOnlyList<GitMenuActionItem> NonRepoMenuActions =
+    [
+        new(GitActionKind.Clone, "Clone (저장소 복제)", "원격 Git 저장소를 현재 폴더에 복제")
+    ];
 
     private static readonly IReadOnlyList<GitMenuActionItem> MenuActions =
     [
@@ -30,6 +36,9 @@ public static class GitCommandService
     ];
 
     public static IReadOnlyList<GitMenuActionItem> GetMenuActions() => MenuActions;
+
+    public static IReadOnlyList<GitMenuActionItem> GetMenuActions(bool isGitRepository) =>
+        isGitRepository ? MenuActions : NonRepoMenuActions;
 
     public static GitEnvironmentInfo DetectEnvironment(Func<string?>? readTortoiseRegistryPath = null) =>
         DetectEnvironment(
@@ -143,6 +152,7 @@ public static class GitCommandService
 
     public static string GetTortoiseGitCommandName(GitActionKind action) => action switch
     {
+        GitActionKind.Clone => "clone",
         GitActionKind.Commit => "commit",
         GitActionKind.Push => "push",
         GitActionKind.Pull => "pull",
@@ -160,6 +170,13 @@ public static class GitCommandService
 
     public static string ResolveTargetPath(GitActionKind action, string currentDirectory, string repositoryRoot)
     {
+        if (action == GitActionKind.Clone)
+        {
+            return !string.IsNullOrWhiteSpace(currentDirectory) && !ExplorerLocations.IsThisPc(currentDirectory)
+                ? NormalizeDirectoryPath(currentDirectory)
+                : "";
+        }
+
         var normalizedRoot = NormalizeDirectoryPath(repositoryRoot);
         if (action is GitActionKind.Push or GitActionKind.Pull or GitActionKind.Fetch
             or GitActionKind.Sync or GitActionKind.SwitchBranch or GitActionKind.StashSave or GitActionKind.StashPop)
@@ -629,6 +646,75 @@ public static class GitCommandService
         if (!string.IsNullOrWhiteSpace(stashReference))
             args.Add(stashReference.Trim());
         return RunGitCliAsync(gitCliPath, NormalizeDirectoryPath(repositoryRoot), args, cancellationToken);
+    }
+
+    public static string SuggestCloneDirectoryName(string? repositoryUrl)
+    {
+        var trimmed = repositoryUrl?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return "";
+
+        var withoutTrailing = trimmed.TrimEnd('/', '\\');
+        if (withoutTrailing.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
+            withoutTrailing = withoutTrailing[..^4];
+
+        var lastSlash = withoutTrailing.LastIndexOfAny(['/', '\\', ':']);
+        var candidate = lastSlash >= 0 ? withoutTrailing[(lastSlash + 1)..] : withoutTrailing;
+        candidate = candidate.Trim();
+
+        if (candidate.Length == 0 || candidate is "." or ".." || candidate.StartsWith('-'))
+            return "";
+
+        var invalidChars = Path.GetInvalidFileNameChars();
+        return candidate.IndexOfAny(invalidChars) >= 0 ? "" : candidate;
+    }
+
+    public static string? ValidateCloneInputs(string? repositoryUrl, string? targetFolderName)
+    {
+        var trimmedUrl = repositoryUrl?.Trim() ?? "";
+        if (trimmedUrl.Length == 0)
+            return "원격 저장소 URL을 입력하세요.";
+        if (trimmedUrl.StartsWith('-'))
+            return "저장소 URL은 '-'로 시작할 수 없습니다.";
+
+        var trimmedFolder = targetFolderName?.Trim() ?? "";
+        if (trimmedFolder.Length > 0)
+        {
+            if (trimmedFolder is "." or "..")
+                return "대상 폴더 이름으로 '.' 또는 '..'을 사용할 수 없습니다.";
+            if (trimmedFolder.StartsWith('-'))
+                return "대상 폴더 이름은 '-'로 시작할 수 없습니다.";
+            if (trimmedFolder.Contains('/') || trimmedFolder.Contains('\\')
+                || trimmedFolder.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                return "대상 폴더 이름에 사용할 수 없는 문자가 포함되어 있습니다.";
+        }
+
+        return null;
+    }
+
+    public static Task<GitCliExecutionResult> CloneAsync(
+        string gitCliPath,
+        string parentDirectory,
+        string repositoryUrl,
+        string? targetFolderName,
+        CancellationToken cancellationToken)
+    {
+        var validationError = ValidateCloneInputs(repositoryUrl, targetFolderName);
+        if (validationError is not null)
+            return Task.FromResult(new GitCliExecutionResult(false, -1, "git clone", "", validationError));
+
+        var trimmedUrl = repositoryUrl.Trim();
+        var trimmedFolder = targetFolderName?.Trim();
+        var args = new List<string> { "clone", "--progress", "--", trimmedUrl };
+        if (!string.IsNullOrWhiteSpace(trimmedFolder))
+            args.Add(trimmedFolder);
+
+        return RunGitCliAsync(
+            gitCliPath,
+            NormalizeDirectoryPath(parentDirectory),
+            args,
+            cancellationToken,
+            timeout: CloneCliTimeout);
     }
 
     private static string ResolveCleanUpDirectory(string repositoryRoot, string? scopeDirectory)

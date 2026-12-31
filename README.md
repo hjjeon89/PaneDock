@@ -61,7 +61,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | P1 | 완료 | **REL-03 설치·안내 개선 (V1.1~V1.2)** | Everything 미설치 PC 자동 설치, 실행 중 자동 종료·재실행, 잠긴 루트 제자리 교체, 주요 기능 안내 창, GitHub 새 버전·최근 변경 내용 확인 |
 | P1 | 완료 | **UX-01 편의 기능 확장 (V1.3)** | 즐겨찾기(`Ctrl+B`/`Ctrl+Shift+B`/`Ctrl+1–9`, 최대 9개), 패널 지정 경로 보내기(`Ctrl+M`)·두 패널 폴더 비교(`F8`), 검색 결과 `Ctrl+C`/경로 복사/우클릭·Shell 메뉴 구현·검증 완료 |
 | P1 | 완료 | **UX-02 UI·탐색·유틸리티 확장 (V1.4.0)** | 멀티컬러 벡터 아이콘, 반응형 툴바·레이아웃 콤보박스, 다운로드 바로가기, 날짜별 보기, 썸네일 보기, 상시 숨김 표시(`Ctrl+H`), ZIP 압축/해제·미리보기, 용량 막대 시각화, 중복 파일 찾기, 내용 검색(`Ctrl+Shift+F`), 일괄 변경·미리보기 고도화 완료 |
-| P1 | 완료 | **UX-03 드래그·검색·세로 레이아웃 확장 (V1.4.1~V1.4.2)** | 우클릭 드래그 앤 드롭(복사·이동·바로 가기 만들기), Everything·직접 검색·폴더 필터 와일드카드 검색, 세로 3·4분할 레이아웃(다중 행 비율 저장), 레이아웃 콤보박스 단일화 및 ComboBox/반응형 툴바 레이아웃 안정화 완료 |
+| P1 | 완료 | **UX-03 드래그·검색·세로 레이아웃·Git Clone·공유 트리 확장 (V1.4.1~V1.4.2)** | 우클릭 드래그 앤 드롭(복사·이동·바로 가기 만들기), Everything·직접 검색·폴더 필터 와일드카드 검색, 세로 3·4분할 레이아웃(다중 행 비율 저장), 레이아웃 콤보박스 단일화·안정화, 비-Git 폴더 `git clone` 및 좌측 단일 공유 폴더 트리(활성 패널 배지·UI 개선) 완료 |
 
 설계 문서, 진행 이력과 화면 자료는 로컬 Obsidian 보관소의
 `D:\_work\_brain\prj.PaneDock`에서 관리합니다.
@@ -92,7 +92,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 - 패널별 독립 탭, 경로, 뒤로/앞으로 및 필터·숨김 항목 상태
 - **PC** 버튼으로 내 PC 목록 복귀, Breadcrumb/주소 입력/상위 폴더 이동
 - **즐겨찾기(고정 폴더) & 빠른 이동**: 상단 **☆/★** 버튼, **탭 우클릭** 또는 **Ctrl+B**로 최대 9개 폴더를 즐겨찾기에 고정/해제할 수 있으며, 즐겨찾기에 등록된 폴더를 연 **탭 머리글에 ★ 표시**가 나타납니다. **★ 즐겨찾기 (`Ctrl+Shift+B`)** 팝업에서 클릭 열기·새 탭 열기·순서 변경(`▲`/`▼`)·삭제를 지원하고 **Ctrl+1–9**로 즉시 이동합니다
-- **Git 작업 메뉴 (`⑂ Git ▾`)**: 현재 폴더가 Git 저장소일 때 상단 **⑂ Git ▾** 버튼 또는 각 패널 오른쪽 위 **⑂ 브랜치 배지**를 클릭해 **Commit · Push · Pull · Fetch · Revert · Clean up · Switch / Checkout · Stash Save / Pop · Show Log · Diff / Status · Sync**를 바로 실행할 수 있습니다. 사용자 PC에 **TortoiseGit**이 설치돼 있으면 TortoiseGit 대화상자를 실행하고, **Git CLI**만 설치된 환경에서는 확인·실행 결과 창으로 안전하게 동작합니다
+- **Git 작업 메뉴 (`⑂ Git ▾`)**: 현재 폴더가 Git 저장소일 때 상단 **⑂ Git ▾** 버튼 또는 각 패널 오른쪽 위 **⑂ 브랜치 배지**를 클릭해 **Commit · Push · Pull · Fetch · Revert · Clean up · Switch / Checkout · Stash Save / Pop · Show Log · Diff / Status · Sync**를 바로 실행할 수 있습니다. **비-Git 폴더(내 PC 제외)**에서도 상단 **⑂ Git ▾** 버튼을 통해 **Clone (저장소 복제)**으로 원격 저장소를 바로 내려받을 수 있습니다. 사용자 PC에 **TortoiseGit**이 설치돼 있으면 TortoiseGit 대화상자를 실행하고, **Git CLI**만 설치된 환경에서는 확인·실행 결과 창(URL 기반 대상 폴더명 자동 추천 포함)으로 안전하게 동작합니다
 - **패널 간 경로 보내기 & 두 패널 폴더 비교**: 상단 **⇄ 보내기 ▾** 메뉴에서 보낼 패널(1~4, 현재 폴더 미리보기 표시)을 직접 지정해 새 탭으로 열거나 **Ctrl+M**으로 다음 패널에 바로 보낼 수 있습니다(숨겨진 패널 선택 시 레이아웃 자동 확장). **≍ 비교 (`F8`)** 버튼으로 두 패널의 항목을 비교해 `유일`·`최신`·`이전`·`크기`·`유형` 차이 배지로 표시하고 **차이만** 필터로 모아 보며, **차이 복사 ▾** 메뉴로 `유일`·`최신` 항목을 반대쪽 패널로 바로 복사할 수 있습니다
 - **작업공간 프리셋 (`⊞ 프리셋 ▾`)**: 현재 패널 배치, 레이아웃별 분할 비율, 활성 패널과 탭 구성을 이름으로 최대 12개까지 저장·덮어쓰기·전환·삭제할 수 있습니다
 - **빠른 파일 미리보기 (`미리보기` / `Alt+P`)**: 선택한 텍스트·코드·설정 파일(최대 128 KB), 이미지 및 **ZIP 압축 파일**을 오른쪽 미리보기 패널에서 파일 잠금 없이 바로 확인. `.json` **JSON 정렬**, 대용량 파일 **끝부분(Tail 128 KB)** 보기, **SHA-256** 해시 계산 및 클립보드 복사를 지원
@@ -103,7 +103,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 - **Breadcrumb 경로 탐색**: 주소의 드라이브/상위 폴더를 클릭해 이동, 주소창 빈 공간/현재 폴더 한 번 클릭이나 펜(✎) 버튼·Ctrl+L로 전체 경로 직접 입력. Enter 이동 / Esc 취소. 경로 입력란에 정확히 `cmd`, `wt`, `pwsh`, `powershell`을 입력하면 **현재 패널 폴더를 작업 디렉터리로 하여 해당 터미널 실행** (내 PC에서는 사용자 홈 폴더)
 - **주요 기능 안내 창 · 업데이트 확인 · 단축키 도움말**: 창 오른쪽 상단의 **ⓘ 기능** 버튼으로 다중 패널·탭·검색·일괄 변경·폴더 분석·Git 등 전체 기능 안내 창을 띄워 확인할 수 있으며(Esc 닫기), 그 옆의 **아이콘 버튼**으로 실행 시 확인된 GitHub 최신 릴리스 여부(새 버전 시 강조 점 표시)와 최신 변경 내용을 확인하고 릴리스/다운로드 링크를 열 수 있음. **?** 버튼 또는 **F1**로 단축키 목록을 창 안의 팝업으로 표시. 탐색·검색, 파일·폴더, 탭 관리, 도움말 항목별로 분류하여 스크롤할 수 있음. F1·Esc·닫기(×) 버튼으로 닫거나 팝업 바깥을 클릭해 닫을 수 있음. 현재 구현된 탐색기 단축키 목록과 도움말 항목의 일치 여부를 자동 테스트로 확인
 - **탐색기 단축키**: **Backspace / Alt+←** 이전 방문 폴더, **Alt+→** 앞으로, **Alt+↑** 상위 폴더, **F5 / Ctrl+R** 새로 고침, **Ctrl+L / Alt+D / F4** 주소 편집, **Ctrl+F** 폴더 필터, **Ctrl+H** 숨김 파일 표시, **Ctrl+Shift+F** 파일 내용 검색(Grep), **Ctrl+E / F3** 전체 검색, **Ctrl+T / Ctrl+Shift+T / Ctrl+W / Ctrl+Tab / Ctrl+Shift+Tab** 탭 조작(새 탭·최근 닫은 탭 복원·닫기·전환), **F6** 파일 목록/폴더 트리 포커스 변경, **Ctrl+B** 현재 폴더 즐겨찾기 추가/해제, **Ctrl+Shift+B** 즐겨찾기 목록, **Ctrl+1–9** 즐겨찾기 빠른 이동, **Ctrl+M** 다음 패널 새 탭으로 현재 폴더 보내기, **F8** 두 패널 폴더 비교, **Alt+P** 빠른 파일 미리보기, **Ctrl+Shift+C** 선택 항목(또는 현재 폴더) 전체 경로 복사. 파일 목록에서는 Enter 열기, Ctrl+A 모두 선택, F2 이름 변경, Ctrl+C/X/V 복사·잘라내기·붙여넣기, Delete/Ctrl+D 휴지통 삭제, Shift+Delete 확인 후 영구 삭제, Alt+Enter 속성, Shift+F10 컨텍스트 메뉴를 지원. Ctrl+Shift+N 새 폴더, Ctrl+Alt+N 새 파일 및 Ctrl+V 붙여넣기는 패널 전체에서 사용 가능. 주소/필터 입력 중 Backspace·Delete·Ctrl+C/X/V 등은 기본 텍스트 편집 동작을 유지하지만, **Ctrl+T/Ctrl+Shift+T/Ctrl+W 및 Ctrl+Tab 계열의 탭 단축키는 계속 사용 가능**
-- 각 패널의 **폴더 트리**에서 드라이브와 하위 폴더 탐색. 펼친 폴더를 비동기로 읽고 현재 탭의 경로에 맞춰 트리 선택 갱신
+- 좌측 **공유 폴더 트리**에서 드라이브와 하위 폴더 탐색. 상단 툴바의 폴더 트리 버튼(또는 **F6**)으로 열고 닫으며, 트리 상단에 현재 연동된 활성 패널(`PANE 1~4` 배지)과 경로를 표시. 펼친 폴더를 비동기로 읽고 활성 패널·탭 전환에 맞춰 트리 선택을 자동 동기화하며, 드라이브/폴더 아이콘·새로 고침 버튼·다크 모드 셰브론·드래그 앤 드롭을 지원
 - **이름 / 확장자 / 크기 / 유형 / 수정 날짜 / 생성 날짜** 목록과 열 정렬. **Windows 연결 프로그램의 실제 파일 형식 아이콘**을 Shell에서 조회해 확장자·폴더·드라이브별로 캐시(최대 256종), 불러올 수 없을 때 기존 종류별 경량 아이콘 표시. 개별 실행 파일 고유 임베디드 아이콘은 후속 검토
 - **가로·세로 스크롤**: 파일 목록/폴더 트리와 검색·분석·일괄 변경 목록에서 양방향 스크롤바를 자동 표시. 긴 파일명 및 경로에 맞춰 컬럼 너비 확장, 파일명 툴팁 지원
 - 폴더 더블클릭으로 이동, 파일 더블클릭으로 Windows 기본 연결 프로그램 실행
@@ -208,7 +208,7 @@ PaneDock와 함께 배포합니다. MIT 라이선스 및 관련 저작권 고지
 
 ### 검증 현황
 
-- 2026-12-31 **V1.4.2 세로 3·4분할 레이아웃 추가 및 콤보박스·반응형 툴바 안정화**: 세로 모니터 환경을 위한 `ThreeRows`(3↕ 3분할(세로))·`FourRows`(4↕ 4분할(세로)) 레이아웃, 다중 `GridSplitter`(`PreviousAndNext`), 행별 분할 비율(`PaneSplitRatios.RowWeights`) 저장·정규화 및 전용 벡터 아이콘(`IconLayoutThreeRows`/`IconLayoutFourRows`)을 추가. 상단 레이아웃 선택을 `LayoutComboBox`(고정 너비 144)로 단일화하고, `ComboBoxItem` `ContentPresenter`의 `HorizontalContentAlignment="Left"` 지정으로 드롭다운 열기 시 `+4px`씩 무한 확장되던 WPF 레이아웃 루프를 해결. 또한 반응형 툴바·패널 주소창 `SizeChanged` 감지를 `RootLayoutGrid`·`ExplorerPane`으로 분리하고 히스테리시스(24px) 및 상태 캐시 비교를 적용. **MSTest 148/148 통과** 및 WPF STA 검증 완료.
+- 2026-12-31 **V1.4.2 세로 3·4분할 레이아웃 · Git Clone · 좌측 공유 폴더 트리 · 콤보박스/툴바 안정화**: 세로 모니터 환경을 위한 `ThreeRows`(3↕ 3분할(세로))·`FourRows`(4↕ 4분할(세로)) 레이아웃, 다중 `GridSplitter`(`PreviousAndNext`), 행별 분할 비율(`PaneSplitRatios.RowWeights`) 저장·정규화 및 전용 벡터 아이콘(`IconLayoutThreeRows`/`IconLayoutFourRows`)을 추가. 비-Git 폴더에서도 상단 `Git ▾` 메뉴로 원격 저장소를 내려받을 수 있는 `Clone (저장소 복제)`(TortoiseGit `/command:clone` 및 Git CLI 대화상자·URL 폴더명 자동 추천)를 추가하고, 패널별 폴더 트리를 좌측 단일 공유 폴더 트리(`SharedFolderTree` · 활성 `PANE 1~4` 배지·연동 경로 pill·새로 고침·커스텀 셰브론/아이콘·`F6` 전환·드래그 앤 드롭)로 통합. 또한 상단 레이아웃 선택을 `LayoutComboBox`(고정 너비 144)로 단일화하고 `ComboBoxItem` `ContentPresenter`의 `HorizontalContentAlignment="Left"` 지정으로 드롭다운 무한 확장 루프를 해결했으며, 반응형 툴바·패널 주소창 `SizeChanged` 감지를 `RootLayoutGrid`·`ExplorerPane`으로 분리하고 히스테리시스(24px) 및 상태 캐시 비교를 적용. **MSTest 150/150 통과** 및 WPF STA 검증 완료.
 
 - 2026-12-30 **V1.4.1 우클릭 드래그 앤 드롭 및 와일드카드 검색 지원**: 네이티브 Shell `IDataObject`(`CFSTR_SHELLIDLIST` + `CF_HDROP`)와 `SHDoDragDrop`을 적용해 Windows 탐색기·바탕화면으로 우클릭 드래그 시 **여기에 복사·여기에 이동·여기에 바로 가기 만들기** 메뉴가 정상 표시되도록 구현하고, PaneDock 내부 드롭 대상(패널·폴더·트리·탭)에도 우클릭 드롭 메뉴 및 `.lnk` 바로 가기 생성(`ShellShortcutService`)을 추가. 또한 `FileNameQueryMatcher`와 `EverythingIndexedSearchService.NormalizeQuery`(`wfn:`)를 통해 Everything 검색, 직접 검색, 현재 폴더 필터(`Ctrl+F`) 모두에서 `dev*.exe` 등 Windows 탐색기 방식의 와일드카드 검색을 지원. **MSTest 145/145 통과**.
 

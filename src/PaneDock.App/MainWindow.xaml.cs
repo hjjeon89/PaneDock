@@ -113,6 +113,15 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (SharedFolderTree.IsKeyboardFocusWithin)
+        {
+            if (e.Key == Key.F6 && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                (_activePane ?? _panes[0]).FocusFileList();
+                e.Handled = true;
+            }
+            return;
+        }
         if (e.Handled || _panes is not { } panes
             || GlobalSearchBox.IsKeyboardFocusWithin
             || SearchPanel.IsKeyboardFocusWithin)
@@ -189,6 +198,7 @@ public partial class MainWindow : Window
                         foreach (var pane in panes)
                             pane.RefreshDriveList();
                     }
+                    RefreshSharedFolderTreeDrives();
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
@@ -272,9 +282,23 @@ public partial class MainWindow : Window
             pane.SessionChanged += (_, _) =>
             {
                 if (ReferenceEquals(_activePane, pane))
+                {
                     UpdatePinButtonState();
+                    UpdateGitMenuButtonState();
+                }
                 ScheduleSessionSave();
             };
+            pane.ActiveLocationChanged += (_, _) =>
+            {
+                if (ReferenceEquals(_activePane, pane))
+                {
+                    UpdateGitMenuButtonState();
+                    UpdateSharedFolderTreeHeader();
+                    _ = SyncSharedFolderTreeAsync();
+                }
+            };
+            pane.TreeInvalidationRequested += paths => InvalidateSharedFolderTree(paths);
+            pane.FocusNextAreaRequested += (_, _) => ToggleSharedFolderTreeFocus();
             pane.ToggleBookmarkRequested += (_, _) => ToggleCurrentBookmark(pane);
             pane.ToggleFolderBookmarkRequested += path => ToggleBookmarkPath(path);
             pane.OpenBookmarksRequested += (_, _) => ToggleBookmarksPopup(fromClick: false);
@@ -712,6 +736,8 @@ public partial class MainWindow : Window
         UpdateGitMenuButtonState();
         UpdateFolderSummarySelection();
         UpdatePreviewSelection();
+        UpdateSharedFolderTreeHeader();
+        _ = SyncSharedFolderTreeAsync();
         ScheduleSessionSave();
     }
 
@@ -926,14 +952,18 @@ public partial class MainWindow : Window
         var active = _activePane ?? _panes[0];
         var repoRoot = active.GitSnapshot?.Root ?? active.GitRepositoryRoot;
         var inRepo = repoRoot is not null;
+        var canClone = !inRepo && !string.IsNullOrWhiteSpace(active.CurrentPath)
+            && !ExplorerLocations.IsThisPc(active.CurrentPath);
 
-        GitMenuButton.IsEnabled = inRepo && _gitEnvironment.IsAvailable;
-        GitMenuButton.ToolTip = !inRepo
-            ? "현재 폴더가 Git 저장소가 아닙니다."
-            : !_gitEnvironment.IsAvailable
-                ? "TortoiseGit 또는 Git CLI가 설치되어 있지 않습니다."
-                : $"Git 메뉴 열기 ({_gitEnvironment.BackendDisplayName})\n저장소: {repoRoot}"
-                  + (active.GitSnapshot is { } snap ? $"\n브랜치: {snap.Branch}" : "");
+        GitMenuButton.IsEnabled = _gitEnvironment.IsAvailable && (inRepo || canClone);
+        GitMenuButton.ToolTip = !_gitEnvironment.IsAvailable
+            ? "TortoiseGit 또는 Git CLI가 설치되어 있지 않습니다."
+            : inRepo
+                ? $"Git 메뉴 열기 ({_gitEnvironment.BackendDisplayName})\n저장소: {repoRoot}"
+                  + (active.GitSnapshot is { } snap ? $"\n브랜치: {snap.Branch}" : "")
+                : canClone
+                    ? $"Git Clone ({_gitEnvironment.BackendDisplayName})\n현재 폴더에 원격 저장소 복제: {active.CurrentPath}"
+                    : "내 PC에서는 Git 작업을 사용할 수 없습니다.";
     }
 
     private void GitMenu_Click(object sender, RoutedEventArgs e)
@@ -957,10 +987,16 @@ public partial class MainWindow : Window
 
     private void OpenGitMenuPopup(ExplorerPane targetPane, UIElement placementTarget)
     {
-        var repoRoot = targetPane.GitSnapshot?.Root ?? targetPane.GitRepositoryRoot;
-        if (repoRoot is null)
+        var repoRoot = targetPane.GitSnapshot?.Root
+            ?? targetPane.GitRepositoryRoot
+            ?? (!ExplorerLocations.IsThisPc(targetPane.CurrentPath)
+                ? GitStatusService.FindRepositoryRoot(targetPane.CurrentPath)
+                : null);
+        var canClone = repoRoot is null && !string.IsNullOrWhiteSpace(targetPane.CurrentPath)
+            && !ExplorerLocations.IsThisPc(targetPane.CurrentPath);
+        if (repoRoot is null && !canClone)
         {
-            UpdateActivityText("현재 폴더가 Git 저장소가 아닙니다.");
+            UpdateActivityText("내 PC에서는 Git 작업을 사용할 수 없습니다.");
             return;
         }
         if (!_gitEnvironment.IsAvailable)
@@ -979,13 +1015,22 @@ public partial class MainWindow : Window
             SearchPopup.IsOpen = false;
 
         _gitMenuTargetPane = targetPane;
-        var branch = targetPane.GitSnapshot?.Branch ?? "(Git)";
-        GitMenuBranchText.Text = branch;
-        GitMenuRepoPathText.Text = repoRoot;
-        GitMenuRepoPathText.ToolTip = repoRoot;
+        if (repoRoot is not null)
+        {
+            var branch = targetPane.GitSnapshot?.Branch ?? "(Git)";
+            GitMenuBranchText.Text = branch;
+            GitMenuRepoPathText.Text = repoRoot;
+            GitMenuRepoPathText.ToolTip = repoRoot;
+        }
+        else
+        {
+            GitMenuBranchText.Text = "Git Clone";
+            GitMenuRepoPathText.Text = targetPane.CurrentPath;
+            GitMenuRepoPathText.ToolTip = targetPane.CurrentPath;
+        }
         GitMenuBackendText.Text = _gitEnvironment.BackendDisplayName;
 
-        PopulateGitMenuActions();
+        PopulateGitMenuActions(isGitRepository: repoRoot is not null);
         GitMenuPopup.PlacementTarget = placementTarget;
 
         _ = Dispatcher.BeginInvoke(() =>
@@ -995,7 +1040,7 @@ public partial class MainWindow : Window
         }, DispatcherPriority.Background);
     }
 
-    private void PopulateGitMenuActions()
+    private void PopulateGitMenuActions(bool isGitRepository)
     {
         GitMenuActionsPanel.Children.Clear();
         var itemStyle = new Style(typeof(Button), (Style)FindResource(typeof(Button)));
@@ -1009,7 +1054,7 @@ public partial class MainWindow : Window
         hoverTrigger.Setters.Add(new Setter(BackgroundProperty, FindResource("SelectionBrush")));
         itemStyle.Triggers.Add(hoverTrigger);
 
-        foreach (var item in GitCommandService.GetMenuActions())
+        foreach (var item in GitCommandService.GetMenuActions(isGitRepository))
         {
             if (item.StartsGroup && GitMenuActionsPanel.Children.Count > 0)
             {
@@ -1065,6 +1110,12 @@ public partial class MainWindow : Window
 
     private async Task ExecuteGitActionAsync(ExplorerPane pane, GitActionKind action)
     {
+        if (action == GitActionKind.Clone)
+        {
+            await ExecuteGitCloneAsync(pane);
+            return;
+        }
+
         var repoRoot = pane.GitSnapshot?.Root
             ?? pane.GitRepositoryRoot
             ?? GitStatusService.FindRepositoryRoot(pane.CurrentPath);
@@ -1244,6 +1295,83 @@ public partial class MainWindow : Window
         }
 
         RefreshGitPanesForRepo(repoRoot);
+    }
+
+    private async Task ExecuteGitCloneAsync(ExplorerPane pane)
+    {
+        var destDir = pane.CurrentPath;
+        if (string.IsNullOrWhiteSpace(destDir) || ExplorerLocations.IsThisPc(destDir))
+        {
+            UpdateActivityText("내 PC에서는 저장소를 복제할 수 없습니다.");
+            return;
+        }
+
+        if (_gitEnvironment.PreferredBackend == GitToolBackend.TortoiseGit
+            && _gitEnvironment.TortoiseGitProcPath is { } tortoisePath)
+        {
+            if (!GitCommandService.TryStartTortoiseGit(tortoisePath, GitActionKind.Clone, destDir, out var process, out var error))
+            {
+                MessageBox.Show(this,
+                    $"TortoiseGit을 실행할 수 없습니다.\n\n{error}",
+                    "PaneDock Git Clone", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            UpdateActivityText($"TortoiseGit Clone 실행: {destDir}");
+            if (process is not null)
+                _ = WaitForTortoiseGitAndRefreshFolderAsync(process, destDir);
+            return;
+        }
+
+        if (_gitEnvironment.PreferredBackend != GitToolBackend.GitCli
+            || _gitEnvironment.GitCliPath is not { } gitCliPath)
+        {
+            MessageBox.Show(this,
+                "사용 가능한 Git 도구가 없습니다.",
+                "PaneDock Git Clone", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var cloneInput = GitCliDialogs.ShowCloneDialog(this, destDir);
+        if (cloneInput is null)
+            return;
+
+        await GitCliDialogs.RunWithOutputWindowAsync(
+            this, "Git Clone", destDir, "clone",
+            ct => GitCommandService.CloneAsync(gitCliPath, destDir, cloneInput.Value.Url, cloneInput.Value.FolderName, ct));
+
+        foreach (var p in _panes)
+        {
+            p.RefreshLocations([destDir]);
+            p.RefreshGitStatusNow();
+        }
+        InvalidateSharedFolderTree([destDir]);
+    }
+
+    private async Task WaitForTortoiseGitAndRefreshFolderAsync(Process process, string folderPath)
+    {
+        try
+        {
+            await process.WaitForExitAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // Process may already have exited or become inaccessible.
+        }
+        finally
+        {
+            process.Dispose();
+        }
+
+        if (!_closing)
+        {
+            foreach (var p in _panes)
+            {
+                p.RefreshLocations([folderPath]);
+                p.RefreshGitStatusNow();
+            }
+            InvalidateSharedFolderTree([folderPath]);
+        }
     }
 
     private async Task WaitForTortoiseGitAndRefreshAsync(Process process, string repoRoot)
@@ -2424,15 +2552,15 @@ public partial class MainWindow : Window
         // Popups have separate focus scopes; WPF's default inactive-selection
         // colors can make selected rows unreadable in Dark mode. Keep both
         // search results and folder analysis in sync with the active theme.
-        foreach (var grid in new[] { FolderBreakdownGrid, DuplicateFilesGrid, SearchPanel.ResultGrid, SearchPanel.ContentResultGrid, PreviewArchiveGrid })
+        foreach (var control in new Control[] { FolderBreakdownGrid, DuplicateFilesGrid, SearchPanel.ResultGrid, SearchPanel.ContentResultGrid, PreviewArchiveGrid, SharedFolderTree })
         {
-            grid.Resources[SystemColors.HighlightBrushKey] =
+            control.Resources[SystemColors.HighlightBrushKey] =
                 (Brush)FindResource("SelectionBrush");
-            grid.Resources[SystemColors.InactiveSelectionHighlightBrushKey] =
+            control.Resources[SystemColors.InactiveSelectionHighlightBrushKey] =
                 (Brush)FindResource("InactiveSelectionBrush");
-            grid.Resources[SystemColors.HighlightTextBrushKey] =
+            control.Resources[SystemColors.HighlightTextBrushKey] =
                 (Brush)FindResource("TextPrimary");
-            grid.Resources[SystemColors.InactiveSelectionHighlightTextBrushKey] =
+            control.Resources[SystemColors.InactiveSelectionHighlightTextBrushKey] =
                 (Brush)FindResource("TextPrimary");
         }
         ScheduleSessionSave();

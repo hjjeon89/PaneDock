@@ -130,12 +130,40 @@
             </StackPanel>
         </Grid>
         <Grid x:Name="MainToolbarGrid" Grid.Row="1" VerticalAlignment="Center">
+            <Grid.Resources>
+                <Style x:Key="ToolbarToggleStyle" TargetType="ToggleButton">
+                    <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                    <Setter Property="BorderThickness" Value="1"/>
+                    <Setter Property="Padding" Value="8,4"/>
+                    <Setter Property="Margin" Value="2"/>
+                    <Setter Property="MinHeight" Value="30"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Style.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Resources>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*" MinWidth="8"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <ToggleButton x:Name="FolderTreeToggleButton"
+                              Style="{StaticResource ToolbarToggleStyle}"
+                              Width="32" Padding="0" Margin="0,2,4,2"
+                              ToolTip="좌측 공유 폴더 트리 열기/닫기 (F6 포커스 전환)"
+                              AutomationProperties.Name="폴더 트리"
+                              Checked="FolderTreeToggle_Changed"
+                              Unchecked="FolderTreeToggle_Changed">
+                    <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Source="{StaticResource IconFolderOpen}"/>
+                </ToggleButton>
                 <ComboBox x:Name="LayoutComboBox"
                           Width="144" Height="30" Margin="2" Padding="7,3"
                           VerticalContentAlignment="Center"
@@ -203,25 +231,6 @@
                 </Button>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <StackPanel.Resources>
-                    <Style x:Key="ToolbarToggleStyle" TargetType="ToggleButton">
-                        <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
-                        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-                        <Setter Property="BorderThickness" Value="1"/>
-                        <Setter Property="Padding" Value="8,4"/>
-                        <Setter Property="Margin" Value="2"/>
-                        <Setter Property="MinHeight" Value="30"/>
-                        <Setter Property="Cursor" Value="Hand"/>
-                        <Style.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
-                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                                <Setter Property="FontWeight" Value="SemiBold"/>
-                            </Trigger>
-                        </Style.Triggers>
-                    </Style>
-                </StackPanel.Resources>
                 <Button x:Name="PinFolderButton" Width="32" Padding="0" Margin="0,0,4,0"
                         ToolTip="현재 폴더 즐겨찾기 추가/해제 (Ctrl+B)"
                         AutomationProperties.Name="현재 폴더 즐겨찾기"
@@ -322,16 +331,191 @@
         </Grid>
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="FolderTreeColumn" Width="0"/>
+                <ColumnDefinition x:Name="FolderTreeSplitterColumn" Width="0"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition x:Name="PreviewSplitterColumn" Width="0"/>
                 <ColumnDefinition x:Name="PreviewColumn" Width="0"/>
             </Grid.ColumnDefinitions>
-            <Grid Grid.Column="0" x:Name="PaneHost" Margin="0,4,0,8"/>
-            <GridSplitter Grid.Column="1" x:Name="PreviewSplitter"
+            <Border Grid.Column="0" x:Name="SharedFolderTreeSurface" Visibility="Collapsed"
+                    MinWidth="180" MaxWidth="460" Margin="0,4,0,8"
+                    Background="{DynamicResource PanelBackground}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    CornerRadius="8" Padding="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="FolderTreeRefreshButton"
+                                    Width="24" Height="24" MinHeight="0" Padding="0" Margin="0,0,4,0"
+                                    ToolTip="폴더 트리 새로 고침"
+                                    AutomationProperties.Name="폴더 트리 새로 고침"
+                                    Click="FolderTreeRefresh_Click">
+                                <Image Style="{StaticResource ToolbarIcon}" Width="12" Height="12" Source="{StaticResource IconRefresh}"/>
+                            </Button>
+                            <Button Content="×"
+                                    Width="24" Height="24" MinHeight="0" Padding="0"
+                                    ToolTip="폴더 트리 닫기"
+                                    AutomationProperties.Name="폴더 트리 닫기"
+                                    Click="FolderTreeClose_Click"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border x:Name="FolderTreePaneBadge"
+                                    Background="{DynamicResource AccentBrush}"
+                                    CornerRadius="4" Padding="6,2" Margin="0,0,6,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock x:Name="FolderTreePaneBadgeText" Text="PANE 1"
+                                           FontSize="10.5" FontWeight="Bold" Foreground="White"/>
+                            </Border>
+                            <TextBlock Text="폴더 트리" FontSize="12" FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextPrimary}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Grid.Row="1" Background="{DynamicResource CardBackground}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="5" Padding="7,4" Margin="0,4,0,6">
+                        <TextBlock x:Name="FolderTreePathText" Text="내 PC"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </Border>
+                    <TreeView Grid.Row="2" x:Name="SharedFolderTree"
+                              AllowDrop="True"
+                              PreviewDragEnter="SharedFolderTree_DragOver"
+                              PreviewDragOver="SharedFolderTree_DragOver"
+                              PreviewDrop="SharedFolderTree_Drop"
+                              AutomationProperties.Name="공유 폴더 탐색 트리"
+                              Background="{DynamicResource PanelBackground}"
+                              BorderThickness="0" Padding="0,2,2,2"
+                              Foreground="{DynamicResource TextPrimary}"
+                              ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                              ScrollViewer.VerticalScrollBarVisibility="Auto"
+                              VirtualizingStackPanel.IsVirtualizing="True"
+                              VirtualizingStackPanel.VirtualizationMode="Recycling"
+                              TreeViewItem.Expanded="SharedFolderTree_Expanded"
+                              SelectedItemChanged="SharedFolderTree_SelectedItemChanged">
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem">
+                                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="TreeViewItem">
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="*"/>
+                                                </Grid.RowDefinitions>
+                                                <Border x:Name="Bd" Grid.Row="0"
+                                                        Background="Transparent"
+                                                        CornerRadius="5"
+                                                        Padding="4,4"
+                                                        Margin="0,1"
+                                                        Cursor="Hand">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="18"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <ToggleButton x:Name="Expander" Grid.Column="0"
+                                                                      Focusable="False" ClickMode="Press"
+                                                                      IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}">
+                                                            <ToggleButton.Template>
+                                                                <ControlTemplate TargetType="ToggleButton">
+                                                                    <Border Background="Transparent" Width="18" Height="18">
+                                                                        <Path x:Name="Chevron"
+                                                                              Data="M 0 0 L 4 4 L 8 0"
+                                                                              Stroke="{DynamicResource TextSecondary}"
+                                                                              StrokeThickness="1.5"
+                                                                              StrokeStartLineCap="Round"
+                                                                              StrokeEndLineCap="Round"
+                                                                              HorizontalAlignment="Center"
+                                                                              VerticalAlignment="Center"
+                                                                              RenderTransformOrigin="0.5,0.5">
+                                                                            <Path.RenderTransform>
+                                                                                <RotateTransform Angle="-90"/>
+                                                                            </Path.RenderTransform>
+                                                                        </Path>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsChecked" Value="True">
+                                                                            <Setter TargetName="Chevron" Property="RenderTransform">
+                                                                                <Setter.Value>
+                                                                                    <RotateTransform Angle="0"/>
+                                                                                </Setter.Value>
+                                                                            </Setter>
+                                                                        </Trigger>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="Chevron" Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </ToggleButton.Template>
+                                                        </ToggleButton>
+                                                        <Border x:Name="SelectionBar" Grid.Column="1"
+                                                                Width="3" Height="14" CornerRadius="1.5"
+                                                                Margin="0,0,5,0"
+                                                                Background="{DynamicResource AccentBrush}"
+                                                                Visibility="Collapsed"
+                                                                VerticalAlignment="Center"/>
+                                                        <ContentPresenter x:Name="PART_Header" Grid.Column="2"
+                                                                          ContentSource="Header"
+                                                                          VerticalAlignment="Center"
+                                                                          HorizontalAlignment="Stretch"/>
+                                                    </Grid>
+                                                </Border>
+                                                <ItemsPresenter x:Name="ItemsHost" Grid.Row="1" Margin="14,0,0,0"/>
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsExpanded" Value="False">
+                                                    <Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed"/>
+                                                </Trigger>
+                                                <Trigger Property="HasItems" Value="False">
+                                                    <Setter TargetName="Expander" Property="Visibility" Value="Hidden"/>
+                                                </Trigger>
+                                                <MultiTrigger>
+                                                    <MultiTrigger.Conditions>
+                                                        <Condition SourceName="Bd" Property="IsMouseOver" Value="True"/>
+                                                        <Condition Property="IsSelected" Value="False"/>
+                                                        <Condition Property="IsEnabled" Value="True"/>
+                                                    </MultiTrigger.Conditions>
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource InactiveSelectionBrush}"/>
+                                                </MultiTrigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                                                    <Setter TargetName="SelectionBar" Property="Visibility" Value="Visible"/>
+                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                </Trigger>
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter TargetName="Bd" Property="Cursor" Value="Arrow"/>
+                                                    <Setter Property="Opacity" Value="0.72"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                    </TreeView>
+                </Grid>
+            </Border>
+            <GridSplitter Grid.Column="1" x:Name="FolderTreeSplitter"
                           Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch"
                           Background="Transparent" ResizeDirection="Columns"
                           Visibility="Collapsed"/>
-            <Border Grid.Column="2" x:Name="PreviewSurface" Visibility="Collapsed"
+            <Grid Grid.Column="2" x:Name="PaneHost" Margin="0,4,0,8"/>
+            <GridSplitter Grid.Column="3" x:Name="PreviewSplitter"
+                          Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                          Background="Transparent" ResizeDirection="Columns"
+                          Visibility="Collapsed"/>
+            <Border Grid.Column="4" x:Name="PreviewSurface" Visibility="Collapsed"
                     MinWidth="240" MaxWidth="680" Margin="0,4,0,8"
                     Background="{DynamicResource PanelBackground}"
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"

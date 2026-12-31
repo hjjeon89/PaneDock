@@ -55,6 +55,7 @@ public sealed class GitCommandTests
     {
         var actions = GitCommandService.GetMenuActions();
         var kinds = actions.Select(a => a.Action).ToArray();
+        Assert.AreEqual(12, kinds.Length);
         CollectionAssert.Contains(kinds, GitActionKind.Commit);
         CollectionAssert.Contains(kinds, GitActionKind.Push);
         CollectionAssert.Contains(kinds, GitActionKind.Pull);
@@ -91,6 +92,78 @@ public sealed class GitCommandTests
 
         var args = GitCommandService.BuildTortoiseGitArguments(GitActionKind.Commit, @"C:\Work\PaneDock\");
         CollectionAssert.AreEqual(new[] { "/command:commit", @"/path:C:\Work\PaneDock" }, args.ToArray());
+
+        var nonRepoActions = GitCommandService.GetMenuActions(isGitRepository: false);
+        Assert.AreEqual(1, nonRepoActions.Count);
+        Assert.AreEqual(GitActionKind.Clone, nonRepoActions[0].Action);
+        Assert.AreEqual("clone", GitCommandService.GetTortoiseGitCommandName(GitActionKind.Clone));
+        Assert.AreEqual(@"D:\Repos", GitCommandService.ResolveTargetPath(GitActionKind.Clone, @"D:\Repos\", ""));
+        CollectionAssert.AreEqual(
+            new[] { "/command:clone", @"/path:D:\Repos" },
+            GitCommandService.BuildTortoiseGitArguments(GitActionKind.Clone, @"D:\Repos\").ToArray());
+    }
+
+    [TestMethod]
+    public void CloneHelpersSuggestNamesAndValidateInputs()
+    {
+        Assert.AreEqual("PaneDock", GitCommandService.SuggestCloneDirectoryName("https://github.com/hjjeon89/PaneDock.git"));
+        Assert.AreEqual("PaneDock", GitCommandService.SuggestCloneDirectoryName("https://github.com/hjjeon89/PaneDock/"));
+        Assert.AreEqual("my-repo", GitCommandService.SuggestCloneDirectoryName("git@github.com:org/my-repo.git"));
+        Assert.AreEqual("", GitCommandService.SuggestCloneDirectoryName(""));
+        Assert.AreEqual("", GitCommandService.SuggestCloneDirectoryName("-bad"));
+
+        Assert.IsNull(GitCommandService.ValidateCloneInputs("https://github.com/hjjeon89/PaneDock.git", null));
+        Assert.IsNull(GitCommandService.ValidateCloneInputs("https://github.com/hjjeon89/PaneDock.git", "custom_dir"));
+        Assert.IsNotNull(GitCommandService.ValidateCloneInputs("", null));
+        Assert.IsNotNull(GitCommandService.ValidateCloneInputs("--upload-pack=evil", null));
+        Assert.IsNotNull(GitCommandService.ValidateCloneInputs("https://example.com/a.git", ".."));
+        Assert.IsNotNull(GitCommandService.ValidateCloneInputs("https://example.com/a.git", "a/b"));
+        Assert.IsNotNull(GitCommandService.ValidateCloneInputs("https://example.com/a.git", "-bad"));
+    }
+
+    [TestMethod]
+    public async Task RealGitCliCloneClonesLocalRepository()
+    {
+        var env = GitCommandService.DetectEnvironment();
+        if (!env.HasGitCli || env.GitCliPath is null)
+            return;
+
+        var root = Path.Combine(Path.GetTempPath(), "PaneDock-git-clone-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var sourceRepo = Path.Combine(root, "source-repo");
+            var destParent = Path.Combine(root, "dest");
+            Directory.CreateDirectory(sourceRepo);
+            Directory.CreateDirectory(destParent);
+
+            await GitCommandService.RunGitCliAsync(env.GitCliPath, sourceRepo, ["init", "-q"], CancellationToken.None);
+            await GitCommandService.RunGitCliAsync(env.GitCliPath, sourceRepo, ["config", "user.name", "PaneDock Test"], CancellationToken.None);
+            await GitCommandService.RunGitCliAsync(env.GitCliPath, sourceRepo, ["config", "user.email", "panedock@example.invalid"], CancellationToken.None);
+            File.WriteAllText(Path.Combine(sourceRepo, "hello.txt"), "hello clone");
+            var commit = await GitCommandService.CommitAsync(env.GitCliPath, sourceRepo, "init", stageAll: true, CancellationToken.None);
+            Assert.IsTrue(commit.Succeeded, commit.GetCombinedOutput());
+
+            var cloneResult = await GitCommandService.CloneAsync(
+                env.GitCliPath, destParent, sourceRepo, "cloned-copy", CancellationToken.None);
+            Assert.IsTrue(cloneResult.Succeeded, cloneResult.GetCombinedOutput());
+            Assert.IsTrue(File.Exists(Path.Combine(destParent, "cloned-copy", "hello.txt")));
+            Assert.AreEqual("hello clone", File.ReadAllText(Path.Combine(destParent, "cloned-copy", "hello.txt")));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                foreach (var file in Directory.EnumerateFiles(root, "*", new EnumerationOptions
+                         {
+                             RecurseSubdirectories = true,
+                             AttributesToSkip = 0
+                         }))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 
     [TestMethod]

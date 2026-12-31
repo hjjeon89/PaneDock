@@ -50,6 +50,7 @@ public static class AppIcons
         "IconLayoutThreeRows",
         "IconLayoutFourGrid",
         "IconLayoutFourRows",
+        "IconGitClone",
         "IconGitCommit",
         "IconGitPush",
         "IconGitPull",
@@ -101,6 +102,7 @@ public static class AppIcons
 
     public static string GetGitActionIconKey(GitActionKind action) => action switch
     {
+        GitActionKind.Clone => "IconGitClone",
         GitActionKind.Commit => "IconGitCommit",
         GitActionKind.Push => "IconGitPush",
         GitActionKind.Pull => "IconGitPull",

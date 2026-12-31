@@ -9,6 +9,7 @@ public enum GitToolBackend
 
 public enum GitActionKind
 {
+    Clone,
     Commit,
     Push,
     Pull,

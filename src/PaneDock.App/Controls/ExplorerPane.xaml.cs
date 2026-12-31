@@ -48,7 +48,13 @@ public partial class ExplorerPane : UserControl
     public event EventHandler? ToggleCompareRequested;
     public event EventHandler? TogglePreviewRequested;
     public event Action<ExplorerPane, int>? MoveTabRequested;
+    public event EventHandler? ActiveLocationChanged;
+    public event Action<string[]>? TreeInvalidationRequested;
+    public event EventHandler? FocusNextAreaRequested;
     public string CurrentPath => SelectedTab?.Path ?? ExplorerLocations.ThisPc;
+    public bool CurrentShowHidden => SelectedTab?.ShowHidden == true;
+    public void FocusFileList() => ActiveFileControl.Focus();
+    private void InvalidateTree(string[] paths) => TreeInvalidationRequested?.Invoke(paths);
     public IReadOnlyList<ExplorerEntry> CurrentEntries =>
         SelectedTab is { } tab ? tab.Items : [];
 
@@ -252,7 +258,7 @@ public partial class ExplorerPane : UserControl
         var selectedBrush = (Brush)FindResource(active ? "SelectionBrush" : "InactiveSelectionBrush");
         var inactiveBrush = (Brush)FindResource("InactiveSelectionBrush");
         var foreground = (Brush)FindResource("TextPrimary");
-        foreach (var control in new Control[] { Files, Thumbnails, FolderTree })
+        foreach (var control in new Control[] { Files, Thumbnails })
         {
             control.Resources[SystemColors.HighlightBrushKey] = selectedBrush;
             control.Resources[SystemColors.InactiveSelectionHighlightBrushKey] = inactiveBrush;
@@ -687,7 +693,7 @@ public partial class ExplorerPane : UserControl
         _updatingFilterControls = false;
         UpdateColumnSortIndicators(tab);
         UpdateStatus();
-        _ = SyncFolderTreeAsync();
+        ActiveLocationChanged?.Invoke(this, EventArgs.Empty);
         _ = RefreshGitStatusAsync();
         EntriesChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -824,7 +830,7 @@ public partial class ExplorerPane : UserControl
             _updatingFilterControls = false;
             tab.View.Refresh();
             UpdateStatus();
-            _ = SyncFolderTreeAsync();
+            ActiveLocationChanged?.Invoke(this, EventArgs.Empty);
         }
         SessionChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -1354,10 +1360,7 @@ public partial class ExplorerPane : UserControl
                 SelectAdjacentTab(-1);
                 break;
             case ExplorerShortcutAction.FocusNextArea:
-                if (FolderTree.IsVisible && !FolderTree.IsKeyboardFocusWithin)
-                    FolderTree.Focus();
-                else
-                    ActiveFileControl.Focus();
+                FocusNextAreaRequested?.Invoke(this, EventArgs.Empty);
                 break;
             case ExplorerShortcutAction.NewFolder:
                 _ = RunFileCommandAsync(FileCommand.NewFolder);
