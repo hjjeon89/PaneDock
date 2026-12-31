@@ -216,8 +216,16 @@ public partial class ExplorerPane
             if (command == FileCommand.Paste)
             {
                 var beforeRead = GetClipboardSequenceNumber();
+                var clipboard = Clipboard.GetDataObject();
+                if (ShellFileOperation.HasOnlyVirtualFiles(clipboard))
+                {
+                    // The folder monitor shows the files as they arrive.
+                    ShellContextMenuService.PasteInto(new WindowInteropHelper(owner).Handle, folder);
+                    ShowFileFeedback("Windows가 파일을 붙여넣고 있습니다.");
+                    return;
+                }
                 if (!ShellFileOperation.TryReadClipboardFileTransfer(
-                        Clipboard.GetDataObject(), out var clipboardPaths, out var isMove, out var clipboardError))
+                        clipboard, out var clipboardPaths, out var isMove, out var clipboardError))
                 {
                     ShowFileFeedback(clipboardError!);
                     return;

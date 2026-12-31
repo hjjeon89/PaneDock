@@ -49,6 +49,7 @@ internal static class ShellFileOperation
     internal const string PreferredDropEffectFormat = "Preferred DropEffect";
     internal const string PerformedDropEffectFormat = "Performed DropEffect";
     internal const string LogicalPerformedDropEffectFormat = "Logical Performed DropEffect";
+    internal const string FileGroupDescriptorFormat = "FileGroupDescriptorW";
     internal const int DropEffectCopy = 1;
     internal const int DropEffectMove = 2;
     internal const int DropEffectLink = 4;
@@ -109,6 +110,15 @@ internal static class ShellFileOperation
         isMove = false;
         return false;
     }
+
+    /// <summary>
+    /// Files without a path on this PC, such as those copied on another PC with
+    /// KeyCanvas or Remote Desktop. Their contents arrive only when pasted.
+    /// </summary>
+    internal static bool HasOnlyVirtualFiles(IDataObject? data) =>
+        data is not null
+        && !data.GetDataPresent(DataFormats.FileDrop)
+        && data.GetDataPresent(FileGroupDescriptorFormat, autoConvert: false);
 
     internal static bool TryReadClipboardFileTransfer(
         IDataObject? data, out string[] paths, out bool isMove, out string? error)

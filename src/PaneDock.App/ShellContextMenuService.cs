@@ -222,6 +222,41 @@ internal static class ShellContextMenuService
         }
     }
 
+    /// <summary>
+    /// Runs the folder's own Paste command. Windows reads the clipboard, copies
+    /// in the background, and shows progress and name conflicts itself.
+    /// </summary>
+    internal static void PasteInto(nint owner, string folder)
+    {
+        nint pidl = 0, verb = 0, verbW = 0;
+        IShellFolder? desktop = null, target = null;
+        IContextMenu? context = null;
+        try
+        {
+            Marshal.ThrowExceptionForHR(SHParseDisplayName(folder, 0, out pidl, 0, out _));
+            Marshal.ThrowExceptionForHR(SHGetDesktopFolder(out desktop));
+            Marshal.ThrowExceptionForHR(desktop.BindToObject(pidl, 0, in FolderId, out target));
+            Marshal.ThrowExceptionForHR(target.CreateViewObject(owner, in MenuId, out context));
+            verb = Marshal.StringToCoTaskMemAnsi("paste");
+            verbW = Marshal.StringToCoTaskMemUni("paste");
+            var info = new InvokeInfo
+            {
+                Size = Marshal.SizeOf<InvokeInfo>(), Mask = CmicUnicode,
+                Owner = owner, Verb = verb, VerbW = verbW, Show = 1
+            };
+            Marshal.ThrowExceptionForHR(context.InvokeCommand(ref info));
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(verb);
+            Marshal.FreeCoTaskMem(verbW);
+            Release(context);
+            Release(target);
+            Release(desktop);
+            Marshal.FreeCoTaskMem(pidl);
+        }
+    }
+
     private static void Release(object? value)
     {
         if (value is not null && Marshal.IsComObject(value))

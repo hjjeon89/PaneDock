@@ -271,6 +271,18 @@ public sealed class ExplorerInteractionTests
                 Assert.IsFalse(defaultMove);
                 CollectionAssert.AreEqual(expectedPaths, defaultPaths);
 
+                // Real paths win; only files without a path go to Windows.
+                Assert.IsFalse(ShellFileOperation.HasOnlyVirtualFiles(null));
+                Assert.IsFalse(ShellFileOperation.HasOnlyVirtualFiles(new DataObject("text")));
+                Assert.IsFalse(ShellFileOperation.HasOnlyVirtualFiles(defaultData));
+                var virtualData = new DataObject();
+                virtualData.SetData(ShellFileOperation.FileGroupDescriptorFormat,
+                    new MemoryStream(new byte[4]), autoConvert: false);
+                Assert.IsTrue(ShellFileOperation.HasOnlyVirtualFiles(virtualData));
+                defaultData.SetData(ShellFileOperation.FileGroupDescriptorFormat,
+                    new MemoryStream(new byte[4]), autoConvert: false);
+                Assert.IsFalse(ShellFileOperation.HasOnlyVirtualFiles(defaultData));
+
                 // 5. Link-only (4) must be rejected cleanly.
                 using (var linkOnlyStream = new MemoryStream(BitConverter.GetBytes(4)))
                 {
