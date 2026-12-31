@@ -131,7 +131,8 @@ public sealed class WorkspaceSessionStore
             result[layout] = new PaneSplitRatios
             {
                 FirstColumn = SafeRatio(ratios.FirstColumn),
-                FirstRow = SafeRatio(ratios.FirstRow)
+                FirstRow = SafeRatio(ratios.FirstRow),
+                RowWeights = SafeRowWeights(ratios.RowWeights)
             };
         }
         return result;
@@ -189,6 +190,26 @@ public sealed class WorkspaceSessionStore
 
     private static double SafeRatio(double value) =>
         double.IsFinite(value) ? Math.Clamp(value, 0.1, 0.9) : 0.5;
+
+    private static List<double>? SafeRowWeights(List<double>? weights)
+    {
+        if (weights is null || weights.Count < 2 || weights.Count > 4)
+            return null;
+
+        var total = 0.0;
+        foreach (var value in weights)
+        {
+            if (!double.IsFinite(value) || value <= 0)
+                return null;
+            total += value;
+        }
+        if (total <= 0)
+            return null;
+
+        var clamped = weights.Select(v => Math.Clamp(v / total, 0.05, 0.95)).ToArray();
+        var clampedTotal = clamped.Sum();
+        return clamped.Select(v => v / clampedTotal).ToList();
+    }
 
     private static WindowPlacementSession? SafeWindowPlacement(WindowPlacementSession? value)
     {

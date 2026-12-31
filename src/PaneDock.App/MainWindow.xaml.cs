@@ -56,6 +56,7 @@ public partial class MainWindow : Window
     private bool _compareDifferencesOnly;
     private bool _updatingCompareControls;
     private bool _updatingLayoutControls;
+    private MainToolbarLayoutState? _lastToolbarState;
     private bool _zipOperationRunning;
     private string? _previewArchivePath;
     private bool _analyzingCurrentFolder;
@@ -158,11 +159,7 @@ public partial class MainWindow : Window
         if (session is not null)
         {
             foreach (var (layout, ratio) in session.LayoutRatios)
-                _layoutRatios[layout] = new PaneSplitRatios
-                {
-                    FirstColumn = ratio.FirstColumn,
-                    FirstRow = ratio.FirstRow
-                };
+                _layoutRatios[layout] = ratio.Clone();
         }
         _sessionSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) };
         _sessionSaveTimer.Tick += (_, _) =>
@@ -340,7 +337,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             ResizeSearchPopup();
-            UpdateResponsiveToolbar();
+            UpdateResponsiveToolbar(resetHysteresis: true);
             _driveCheckTimer.Start();
             if (UpdateCheckService.ShouldAutoCheck(_lastUpdateCheckUtc, DateTime.UtcNow))
                 await RefreshUpdateStatusAsync(scheduleSave: true);
@@ -863,11 +860,7 @@ public partial class MainWindow : Window
             ActivePaneNumber = _activePane?.Number ?? 1,
             LayoutRatios = _layoutRatios.ToDictionary(
                 pair => pair.Key,
-                pair => new PaneSplitRatios
-                {
-                    FirstColumn = pair.Value.FirstColumn,
-                    FirstRow = pair.Value.FirstRow
-                }),
+                pair => pair.Value.Clone()),
             Panes = _panes.Select(pane => pane.CaptureSession()).ToList()
         };
     }
@@ -880,11 +873,7 @@ public partial class MainWindow : Window
         _layoutRatios.Clear();
         foreach (var (layout, ratio) in profile.LayoutRatios)
         {
-            _layoutRatios[layout] = new PaneSplitRatios
-            {
-                FirstColumn = ratio.FirstColumn,
-                FirstRow = ratio.FirstRow
-            };
+            _layoutRatios[layout] = ratio.Clone();
         }
 
         for (var i = 0; i < _panes.Length; i++)
@@ -1860,38 +1849,40 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Layout_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string name }
-            && Enum.TryParse(name, out PaneLayout layout))
-            ApplyLayout(layout);
-    }
-
     private void LayoutComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_updatingLayoutControls || _initializing)
             return;
 
         if (LayoutComboBox.SelectedItem is ComboBoxItem { Tag: string name }
-            && Enum.TryParse(name, out PaneLayout layout))
+            && Enum.TryParse(name, out PaneLayout layout)
+            && layout != _layout)
             ApplyLayout(layout);
     }
 
-    private void MainToolbar_SizeChanged(object sender, SizeChangedEventArgs e) =>
-        UpdateResponsiveToolbar();
-
-    private void UpdateResponsiveToolbar()
+    private void RootLayoutGrid_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (MainToolbarGrid is null || LayoutButtonsPanel is null || LayoutComboBox is null)
+        if (!e.WidthChanged && _lastToolbarState.HasValue)
             return;
 
-        var state = ToolbarLayoutPolicy.ComputeMainToolbar(
-            MainToolbarGrid.ActualWidth,
-            _compareFirstPane is not null);
+        UpdateResponsiveToolbar(e.NewSize.Width);
+    }
 
-        LayoutButtonsPanel.Visibility = state.UseLayoutComboBox ? Visibility.Collapsed : Visibility.Visible;
-        LayoutComboBox.Visibility = state.UseLayoutComboBox ? Visibility.Visible : Visibility.Collapsed;
-        LayoutCaptionText.Visibility = state.ShowLayoutCaption ? Visibility.Visible : Visibility.Collapsed;
+    private void UpdateResponsiveToolbar(double? availableWidth = null, bool resetHysteresis = false)
+    {
+        if (RootLayoutGrid is null || LayoutComboBox is null)
+            return;
+
+        var width = availableWidth ?? RootLayoutGrid.ActualWidth;
+        var state = ToolbarLayoutPolicy.ComputeMainToolbar(
+            width,
+            _compareFirstPane is not null,
+            resetHysteresis ? null : _lastToolbarState);
+
+        if (_lastToolbarState.HasValue && _lastToolbarState.Value == state)
+            return;
+
+        _lastToolbarState = state;
 
         var compact = state.CompactActionButtons;
         var labelVisibility = compact ? Visibility.Collapsed : Visibility.Visible;
@@ -1944,32 +1935,13 @@ public partial class MainWindow : Window
 
     private void UpdateLayoutSelectionVisuals()
     {
-        if (LayoutButtonsPanel is null || LayoutComboBox is null)
+        if (LayoutComboBox is null)
             return;
 
         _updatingLayoutControls = true;
         try
         {
             var layoutName = _layout.ToString();
-            var selectionBrush = (Brush)FindResource("SelectionBrush");
-            var accentBrush = (Brush)FindResource("AccentBrush");
-
-            foreach (var button in LayoutButtonsPanel.Children.OfType<Button>())
-            {
-                var isSelected = string.Equals(button.Tag as string, layoutName, StringComparison.Ordinal);
-                if (isSelected)
-                {
-                    button.Background = selectionBrush;
-                    button.BorderBrush = accentBrush;
-                    button.FontWeight = FontWeights.SemiBold;
-                }
-                else
-                {
-                    button.ClearValue(Control.BackgroundProperty);
-                    button.ClearValue(Control.BorderBrushProperty);
-                    button.ClearValue(Control.FontWeightProperty);
-                }
-            }
 
             foreach (var item in LayoutComboBox.Items.OfType<ComboBoxItem>())
             {
@@ -2159,6 +2131,12 @@ public partial class MainWindow : Window
                 Place(bottom, _panes[1], 0, 0);
                 Place(bottom, _panes[2], 0, 2);
                 break;
+            case PaneLayout.ThreeRows:
+                BuildCells(PaneHost, 3, 1, _panes[0], _panes[1], _panes[2]);
+                break;
+            case PaneLayout.FourRows:
+                BuildCells(PaneHost, 4, 1, _panes);
+                break;
         }
 
         if (_activePane is not null)
@@ -2192,11 +2170,7 @@ public partial class MainWindow : Window
                 ActivePaneNumber = _activePane?.Number ?? 1,
                 IsDarkTheme = !_lightTheme,
                 LayoutRatios = _layoutRatios.ToDictionary(
-                    pair => pair.Key, pair => new PaneSplitRatios
-                    {
-                        FirstColumn = pair.Value.FirstColumn,
-                        FirstRow = pair.Value.FirstRow
-                }),
+                    pair => pair.Key, pair => pair.Value.Clone()),
                 WindowPlacement = CaptureWindowPlacement(),
                 LastUpdateCheckUtc = _lastUpdateCheckUtc,
                 LatestKnownVersion = _latestKnownVersion,
@@ -2271,12 +2245,25 @@ public partial class MainWindow : Window
                 ratios.FirstColumn = Math.Clamp(first / (first + second), 0.1, 0.9);
         }
 
-        if (_rowSplitGrid is { RowDefinitions.Count: >= 3 } rows)
+        if (_rowSplitGrid is { RowDefinitions.Count: 3 } rows)
         {
             var first = rows.RowDefinitions[0].ActualHeight;
             var second = rows.RowDefinitions[2].ActualHeight;
             if (first + second > 1)
                 ratios.FirstRow = Math.Clamp(first / (first + second), 0.1, 0.9);
+        }
+        else if (_rowSplitGrid is { RowDefinitions.Count: >= 5 } multiRows)
+        {
+            var heights = new List<double>();
+            for (var r = 0; r < multiRows.RowDefinitions.Count; r += 2)
+                heights.Add(multiRows.RowDefinitions[r].ActualHeight);
+            var total = heights.Sum();
+            if (total > 1)
+            {
+                var clamped = heights.Select(h => Math.Clamp(h / total, 0.05, 0.95)).ToArray();
+                var clampedTotal = clamped.Sum();
+                ratios.RowWeights = clamped.Select(w => w / clampedTotal).ToList();
+            }
         }
     }
 
@@ -2285,12 +2272,22 @@ public partial class MainWindow : Window
         _layoutRatios.TryGetValue(_layout, out var saved);
         var columnRatio = saved?.FirstColumn ?? 0.5;
         var rowRatio = saved?.FirstRow ?? 0.5;
+        var rowWeights = rows switch
+        {
+            1 => [1.0],
+            2 => [rowRatio, 1 - rowRatio],
+            _ => saved?.RowWeights is { Count: var count } savedWeights
+                 && count == rows
+                 && savedWeights.All(w => double.IsFinite(w) && w > 0)
+                ? savedWeights.ToArray()
+                : Enumerable.Repeat(1.0 / rows, rows).ToArray()
+        };
         var grid = new Grid();
         for (var r = 0; r < rows * 2 - 1; r++)
             grid.RowDefinitions.Add(new RowDefinition
             {
                 Height = r % 2 == 1 ? new GridLength(6)
-                    : new GridLength(r == 0 ? rowRatio : 1 - rowRatio, GridUnitType.Star)
+                    : new GridLength(rowWeights[r / 2], GridUnitType.Star)
             });
         for (var c = 0; c < columns * 2 - 1; c++)
             grid.ColumnDefinitions.Add(new ColumnDefinition
@@ -2298,22 +2295,26 @@ public partial class MainWindow : Window
                 Width = c % 2 == 1 ? new GridLength(6)
                     : new GridLength(c == 0 ? columnRatio : 1 - columnRatio, GridUnitType.Star)
             });
-        if (rows == 2)
+        if (rows >= 2)
         {
             _rowSplitGrid = grid;
-            var splitter = new GridSplitter
+            for (var r = 1; r < rows * 2 - 1; r += 2)
             {
-                Height = 6,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Center,
-                Background = Brushes.Transparent,
-                ResizeDirection = GridResizeDirection.Rows
-            };
-            splitter.DragCompleted += (_, _) => SplitterDragCompleted();
-            splitter.KeyUp += SplitterKeyUp;
-            grid.Children.Add(splitter);
-            Grid.SetRow(grid.Children[^1], 1);
-            Grid.SetColumnSpan(grid.Children[^1], columns * 2 - 1);
+                var splitter = new GridSplitter
+                {
+                    Height = 6,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Background = Brushes.Transparent,
+                    ResizeDirection = GridResizeDirection.Rows,
+                    ResizeBehavior = GridResizeBehavior.PreviousAndNext
+                };
+                splitter.DragCompleted += (_, _) => SplitterDragCompleted();
+                splitter.KeyUp += SplitterKeyUp;
+                grid.Children.Add(splitter);
+                Grid.SetRow(splitter, r);
+                Grid.SetColumnSpan(splitter, columns * 2 - 1);
+            }
         }
         if (columns == 2)
         {

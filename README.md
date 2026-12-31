@@ -1,6 +1,6 @@
 # PaneDock
 
-> **최신 버전: V1.4.0** (2026-12-29) · Windows 10/11 x64 · C# / WPF / .NET 10
+> **최신 버전: V1.4.2** (2026-12-31) · Windows 10/11 x64 · C# / WPF / .NET 10
 
 **Fast Multi-Pane File Manager** — C# / WPF / .NET 10 기반 Windows 파일 관리자입니다.
 
@@ -15,7 +15,7 @@ Windows 11 스타일의 한 화면에서 1~4개 파일 탐색 패널을 자유�
 
 ### 1. 설치 파일로 바로 설치하기 (권장)
 
-1. [GitHub Releases](https://github.com/hjjeon89/PaneDock/releases)에서 최신 `PaneDock-Setup-V1.4.0.exe`를 내려받아 실행합니다.
+1. [GitHub Releases](https://github.com/hjjeon89/PaneDock/releases)에서 최신 `PaneDock-Setup-V1.4.2.exe`를 내려받아 실행합니다.
 2. 메뉴에서 원하는 작업을 선택합니다(콘솔에서 `install` / `modify` / `uninstall` 인자 직접 전달 가능).
    - **1. Install**: `%LOCALAPPDATA%\Programs\PaneDock`에 설치하고 시작 메뉴 바로가기·Windows 앱 목록에 등록합니다.
      대상 PC에 일반 버전 **Everything**이 없으면 내장된 공식 설치 파일로 함께 설치하고 백그라운드로 실행합니다.
@@ -34,11 +34,11 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 - .NET 10 SDK가 없으면 사용자 로컬에 자동 설치한 뒤 빌드·설치하며, Everything이 없으면 `voidtools.com`에서 SHA-256 검증된 공식 설치 파일을 내려받아 설치합니다(건너뛰기: `-SkipEverything`).
 - 자세한 빌드/제거 옵션은 아래 [Release 빌드와 설치 (Windows x64)](#release-빌드와-설치-windows-x64)를 참고하세요.
 
-## 개발 진행 현황 (2026-12-29)
+## 개발 진행 현황 (2026-12-31)
 
 | 개발 단계 | 상태 | 주요 내용 |
 | --- | --- | --- |
-| Phase 1 · 설계 / 초기 UI | 구현·검증 완료 | 1~4개 패널, 6가지 레이아웃, 반응형 툴바·레이아웃 콤보박스, 멀티컬러 벡터 아이콘, 독립 탭 |
+| Phase 1 · 설계 / 초기 UI | 구현·검증 완료 | 1~4개 패널, 8가지 레이아웃(세로 3·4분할 포함), 콤보박스 레이아웃 선택·반응형 툴바, 멀티컬러 벡터 아이콘, 독립 탭 |
 | Phase 2 · 기본 파일 탐색 및 관리 | 구현·검증 완료 | 내 PC/바탕화면/다운로드 바로가기, 날짜별 그룹 보기(폴더·파일 통합), 썸네일 격자 보기, 상시 숨김 표시(`Ctrl+H`), ZIP 압축/해제, 파일 관리, 주소창 터미널 실행, 자동 변경 감지, 폴더 트리/Breadcrumb, Git 상태 및 작업 메뉴 |
 | Phase 3 · 고급 탭 / 패널 간 작업 | 구현·검증 완료 | 탭 복제/잠금/닫은 탭 복원(`Ctrl+Shift+T`)/패널 이동, 파일 다중 선택 Copy-only OLE 드래그, 경로 보내기(`Ctrl+M`), 두 패널 비교(`F8`) 및 차이 복사 |
 | Phase 4 · 빠른 파일 · 내용 검색 | 구현·검증 완료 | 상단 통합 검색 팝업, Everything 고속 검색, **폴더 내 내용 검색(Grep · `Ctrl+Shift+F`)**, 다중 선택·복사(`Ctrl+C`/경로 복사)·우클릭/Shell 메뉴·휴지통 삭제 |
@@ -61,6 +61,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | P1 | 완료 | **REL-03 설치·안내 개선 (V1.1~V1.2)** | Everything 미설치 PC 자동 설치, 실행 중 자동 종료·재실행, 잠긴 루트 제자리 교체, 주요 기능 안내 창, GitHub 새 버전·최근 변경 내용 확인 |
 | P1 | 완료 | **UX-01 편의 기능 확장 (V1.3)** | 즐겨찾기(`Ctrl+B`/`Ctrl+Shift+B`/`Ctrl+1–9`, 최대 9개), 패널 지정 경로 보내기(`Ctrl+M`)·두 패널 폴더 비교(`F8`), 검색 결과 `Ctrl+C`/경로 복사/우클릭·Shell 메뉴 구현·검증 완료 |
 | P1 | 완료 | **UX-02 UI·탐색·유틸리티 확장 (V1.4.0)** | 멀티컬러 벡터 아이콘, 반응형 툴바·레이아웃 콤보박스, 다운로드 바로가기, 날짜별 보기, 썸네일 보기, 상시 숨김 표시(`Ctrl+H`), ZIP 압축/해제·미리보기, 용량 막대 시각화, 중복 파일 찾기, 내용 검색(`Ctrl+Shift+F`), 일괄 변경·미리보기 고도화 완료 |
+| P1 | 완료 | **UX-03 드래그·검색·세로 레이아웃 확장 (V1.4.1~V1.4.2)** | 우클릭 드래그 앤 드롭(복사·이동·바로 가기 만들기), Everything·직접 검색·폴더 필터 와일드카드 검색, 세로 3·4분할 레이아웃(다중 행 비율 저장), 레이아웃 콤보박스 단일화 및 ComboBox/반응형 툴바 레이아웃 안정화 완료 |
 
 설계 문서, 진행 이력과 화면 자료는 로컬 Obsidian 보관소의
 `D:\_work\_brain\prj.PaneDock`에서 관리합니다.
@@ -80,14 +81,14 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 - **검색 결과·폴더 분석 다크 모드 개선**: 두 팝업의 DataGrid 행·셀·열 머리글에 Light/Dark 동적 배경·텍스트·선택색을 명시하고 비활성 포커스의 Windows 기본 선택색도 테마에 맞춰 교체해 글자색과 배경색이 겹치지 않게 함. 폴더 분석 팝업은 버튼 클릭 이벤트가 끝난 다음 열어 즉시 닫히는 증상을 예방
 - **일괄 파일명/확장자 변경 (Phase 6)**: 선택한 파일, 파일 대화상자 또는 현재 폴더 전체 파일을 대상으로 문자열 치환·접두사·접미사·확장자 통일/제거. 기존/변경 후 이름의 미리보기 및 충돌 검사 후 사용자 확인을 거쳐 적용. 마지막 변경 되돌리기 지원
 - **바탕화면 · 다운로드 바로가기**: 각 패널의 **바탕화면** 버튼으로 Windows 바탕화면 폴더로, **다운로드** 버튼으로 Windows 사용자 다운로드(`Downloads`) 폴더(이동된 경로 포함)로 즉시 이동
-- **멀티컬러 벡터 아이콘 & 반응형 툴바**: 모든 툴바·패널 아이콘을 고해상도 Light/Dark 대응 컬러 벡터 아이콘으로 표시. 창 폭이 좁아지면 레이아웃 버튼이 **레이아웃 콤보박스**로, 더 좁아지면 우측 버튼이 아이콘 컴팩트 모드로 자동 전환되며 패널 주소창도 폭에 맞춰 축소됨
+- **멀티컬러 벡터 아이콘 & 반응형 툴바**: 모든 툴바·패널 아이콘을 고해상도 Light/Dark 대응 컬러 벡터 아이콘으로 표시. 레이아웃 선택은 고정 너비(`144px`)의 **레이아웃 콤보박스**(`8가지 레이아웃`)로 단일화하고, 창 폭이 좁아지면 우측 액션 버튼과 패널 바로가기 라벨을 히스테리시스(`24px`) 적용 하에 흔들림 없이 아이콘 컴팩트 모드로 자동 전환하며 패널 주소창도 폭에 맞춰 축소됨
 - **날짜별 그룹 보기 (폴더·파일 통합)**: 주소창 옆 달력 버튼 또는 탭 우클릭으로 폴더와 파일을 구분 없이 `오늘 · 어제 · 이번 주 초 · 지난주 · 이번 달 초 · 지난달 · 올해 초 · 오래 전` 그룹으로 묶어 접기/펼치기 가능
 - **썸네일(격자) 보기**: 주소창 옆 격자 버튼 또는 탭 우클릭으로 이미지 썸네일(파일 잠금 없는 비동기 캐시) 및 32px 큰 Shell 아이콘 타일 보기로 전환. 날짜별 그룹 보기와 함께 사용 가능
 - **상시 숨김 파일 표시 (`Ctrl+H`)**: 주소창 옆 숨김 파일 표시 버튼, 탭 우클릭 또는 `Ctrl+H`로 숨김·시스템 항목을 즉시 표시/숨김 전환하며, 표시된 숨김 항목은 반투명하게 구분됨
 - **첫 실행 기본 테마: Light.** 상단 테마 버튼에 현재 Light/Dark 상태가 표시되며 전환한 선택이 재실행 시에도 유지됨
 - **전용 PaneDock 아이콘**: 4분할 파일 탐색 패널과 폴더를 형상화한 아이콘을 Windows 실행 파일, WPF 창 아이콘 및 상단 커스텀 타이틀바에 적용
 - **Git 파일 상태 오버레이**: Git 저장소의 파일·폴더 아이콘 **왼쪽 아래에 9×9의 작은 상태 표시**(✓ 변경 없음/커밋됨, ● 수정 중, + 스테이징됨, ? 미추적, ! 병합 충돌). `?`는 작은 크기에서도 보이도록 렌더링하며, **Git 상태가 없는 파일·폴더(저장소 밖·무시 항목 등)는 배경까지 완전히 숨겨** 빈 사각형이 나타나지 않음. 아이콘을 가리키면 상태 설명 툴팁 표시. 하위 파일에 변경 사항이 있는 폴더에도 상태가 전파되며, 패널 상단에는 현재 브랜치가 표시됨. 설치된 Git CLI의 `git status --porcelain`과 `git ls-files`로 읽기 전용 조회. Git 미설치 시 기존 탐색 화면 유지. 여러 패널이 같은 저장소를 열 때 조회 결과 공유, 5초 간격 갱신 및 F5 즉시 새로 고침. ✓는 **로컬 Git 기준 변경 없음**을 뜻하며 원격 푸시 완료를 뜻하지 않음
-- 1 / 2(좌우·상하) / 3(2종) / 4(2×2) 패널 배치와 마우스·키보드 분할 크기 조절. **각 레이아웃의 가로/세로 비율을 별도로 저장하고 재실행 시 복원**
+- 1 / 2(좌우·상하) / 3(좌·상·세로 3종) / 4(2×2·세로 2종) 총 8가지 패널 배치와 마우스·키보드 분할 크기 조절. **각 레이아웃의 가로/세로 및 다중 행 분할 비율을 별도로 저장하고 재실행 시 복원**
 - 패널별 독립 탭, 경로, 뒤로/앞으로 및 필터·숨김 항목 상태
 - **PC** 버튼으로 내 PC 목록 복귀, Breadcrumb/주소 입력/상위 폴더 이동
 - **즐겨찾기(고정 폴더) & 빠른 이동**: 상단 **☆/★** 버튼, **탭 우클릭** 또는 **Ctrl+B**로 최대 9개 폴더를 즐겨찾기에 고정/해제할 수 있으며, 즐겨찾기에 등록된 폴더를 연 **탭 머리글에 ★ 표시**가 나타납니다. **★ 즐겨찾기 (`Ctrl+Shift+B`)** 팝업에서 클릭 열기·새 탭 열기·순서 변경(`▲`/`▼`)·삭제를 지원하고 **Ctrl+1–9**로 즉시 이동합니다
@@ -206,6 +207,10 @@ PaneDock와 함께 배포합니다. MIT 라이선스 및 관련 저작권 고지
 외부 프로그램이 동일 시점에 파일을 수정하는 환경에서는 별도 백업이 권장됩니다.
 
 ### 검증 현황
+
+- 2026-12-31 **V1.4.2 세로 3·4분할 레이아웃 추가 및 콤보박스·반응형 툴바 안정화**: 세로 모니터 환경을 위한 `ThreeRows`(3↕ 3분할(세로))·`FourRows`(4↕ 4분할(세로)) 레이아웃, 다중 `GridSplitter`(`PreviousAndNext`), 행별 분할 비율(`PaneSplitRatios.RowWeights`) 저장·정규화 및 전용 벡터 아이콘(`IconLayoutThreeRows`/`IconLayoutFourRows`)을 추가. 상단 레이아웃 선택을 `LayoutComboBox`(고정 너비 144)로 단일화하고, `ComboBoxItem` `ContentPresenter`의 `HorizontalContentAlignment="Left"` 지정으로 드롭다운 열기 시 `+4px`씩 무한 확장되던 WPF 레이아웃 루프를 해결. 또한 반응형 툴바·패널 주소창 `SizeChanged` 감지를 `RootLayoutGrid`·`ExplorerPane`으로 분리하고 히스테리시스(24px) 및 상태 캐시 비교를 적용. **MSTest 148/148 통과** 및 WPF STA 검증 완료.
+
+- 2026-12-30 **V1.4.1 우클릭 드래그 앤 드롭 및 와일드카드 검색 지원**: 네이티브 Shell `IDataObject`(`CFSTR_SHELLIDLIST` + `CF_HDROP`)와 `SHDoDragDrop`을 적용해 Windows 탐색기·바탕화면으로 우클릭 드래그 시 **여기에 복사·여기에 이동·여기에 바로 가기 만들기** 메뉴가 정상 표시되도록 구현하고, PaneDock 내부 드롭 대상(패널·폴더·트리·탭)에도 우클릭 드롭 메뉴 및 `.lnk` 바로 가기 생성(`ShellShortcutService`)을 추가. 또한 `FileNameQueryMatcher`와 `EverythingIndexedSearchService.NormalizeQuery`(`wfn:`)를 통해 Everything 검색, 직접 검색, 현재 폴더 필터(`Ctrl+F`) 모두에서 `dev*.exe` 등 Windows 탐색기 방식의 와일드카드 검색을 지원. **MSTest 145/145 통과**.
 
 - 2026-12-29 **V1.4.0 UI·보기 모드·검색·유틸리티 확장 통합 검증**: 멀티컬러 벡터 아이콘(`Icons.xaml`), 반응형 툴바·레이아웃 콤보박스(`ToolbarLayoutPolicy`), 다운로드 바로가기(`KnownFolderResolver`), 날짜별 그룹 보기(`DateGroupingService` + 실제 `DataGrid` 가상화/라이브 토글 STA 검증), 썸네일 격자 보기(`ThumbnailImageLoader`), 상시 숨김 파일 표시(`Ctrl+H` + 반투명 스타일), ZIP 압축/해제·미리보기(`ZipArchiveService`), 용량 점유율 막대 시각화(`FolderAnalysisService.AnalyzeDiskUsageAsync`), 중복 파일 찾기(`DuplicateFileService`), 파일 내용 검색(`ContentSearchService` + `Ctrl+Shift+F`), 일괄 변경 확장(정규식·날짜·연번), 미리보기 고도화(JSON 정렬·Tail·SHA-256) 구현 완료. Release 빌드 경고·오류 0개 및 **MSTest 133/133 통과**.
 
@@ -385,7 +390,7 @@ PaneDock는 **`MAJOR.MINOR.FIX`** 3단계 버전 규칙을 따르며, [PaneDock.
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Installer.Tests.ps1
 ```
 
-버전이 `1.4.0`이면 `build\Installer\PaneDock-Setup-V1.4.0.exe`가 생성됩니다. (`build-installer`는 최초 실행 시 `build\Cache`에 공식 Everything 설치 파일을 내려받아 SHA-256 검증 후 내장합니다.)
+버전이 `1.4.2`이면 `build\Installer\PaneDock-Setup-V1.4.2.exe`가 생성됩니다. (`build-installer`는 최초 실행 시 `build\Cache`에 공식 Everything 설치 파일을 내려받아 SHA-256 검증 후 내장합니다.)
 받는 PC에서는 이 파일 하나로 .NET SDK 설치나 외부 다운로드 없이 PaneDock와 Everything을 함께 설치할 수 있습니다.
 
 - **Install**은 현재 사용자 계정에 새로 설치합니다. 기본 경로는 `%LOCALAPPDATA%\Programs\PaneDock`입니다.
@@ -396,8 +401,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Installer.Tests.ps1
 - **Uninstall**은 PaneDock 관리 파일과 바로가기를 제거하고 사용자 설정, 비관리 파일 및 별도 설치된 Everything은 보존합니다.
   Windows에 등록된 이후에는 **설정 → 앱 → 설치된 앱** 또는 **제어판 → 프로그램 및 기능**에서도 제거할 수 있습니다.
 
-콘솔에서 실행할 때는 `PaneDock-Setup-V1.4.0.exe install`, `PaneDock-Setup-V1.4.0.exe modify`,
-`PaneDock-Setup-V1.4.0.exe uninstall`로 메뉴를 바로 선택할 수 있습니다. 명령 뒤에
+콘솔에서 실행할 때는 `PaneDock-Setup-V1.4.2.exe install`, `PaneDock-Setup-V1.4.2.exe modify`,
+`PaneDock-Setup-V1.4.2.exe uninstall`로 메뉴를 바로 선택할 수 있습니다. 명령 뒤에
 `--what-if`를 붙이면 변경 내용을 미리 볼 수 있습니다.
 
 ### 소스에서 빌드, 설치 또는 제거

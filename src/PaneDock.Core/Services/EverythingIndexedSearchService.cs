@@ -196,15 +196,75 @@ public sealed class EverythingIndexedSearchService
     }
 
     /// <summary>
+    /// Normalizes wildcard tokens (e.g. <c>dev*.exe</c>) with Everything's
+    /// <c>wfn:</c> modifier so they always use Windows Explorer whole-filename
+    /// matching semantics regardless of local Everything GUI options.
+    /// </summary>
+    public static string NormalizeQuery(string query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return string.Empty;
+
+        var trimmed = query.Trim();
+        var result = new StringBuilder(trimmed.Length + 16);
+        var i = 0;
+
+        while (i < trimmed.Length)
+        {
+            var ch = trimmed[i];
+            if (char.IsWhiteSpace(ch) || ch is '<' or '>' or '|')
+            {
+                result.Append(ch);
+                i++;
+                continue;
+            }
+
+            var start = i;
+            var inQuotes = false;
+            while (i < trimmed.Length)
+            {
+                var c = trimmed[i];
+                if (c == '"')
+                    inQuotes = !inQuotes;
+                else if (!inQuotes && (char.IsWhiteSpace(c) || c is '<' or '>' or '|'))
+                    break;
+                i++;
+            }
+
+            var token = trimmed[start..i];
+            var negated = token.StartsWith('!');
+            var body = negated ? token[1..] : token;
+
+            var hasWildcard = body.IndexOfAny(['*', '?']) >= 0;
+            var hasModifierOrPath = body.IndexOfAny([':', '\\', '/']) >= 0;
+
+            if (hasWildcard && !hasModifierOrPath && body.Length > 0)
+            {
+                if (negated)
+                    result.Append('!');
+                result.Append("wfn:");
+                result.Append(body);
+            }
+            else
+            {
+                result.Append(token);
+            }
+        }
+
+        return result.ToString();
+    }
+
+    /// <summary>
     /// A quoted directory with a trailing separator restricts the Everything
     /// index to descendants. Non-recursive search uses the parent: operator.
     /// </summary>
     public static string BuildQuery(string query, string? folder, bool recursive)
     {
+        var normalizedQuery = NormalizeQuery(query);
         if (string.IsNullOrWhiteSpace(folder))
-            return query.Trim();
+            return normalizedQuery;
         var normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-        var scopedQuery = "<" + query.Trim() + ">";
+        var scopedQuery = "<" + normalizedQuery + ">";
         if (!recursive)
             return scopedQuery + " parent:\"" + normalized.Replace("\"", "") + "\"";
 

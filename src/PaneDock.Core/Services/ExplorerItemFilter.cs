@@ -17,7 +17,6 @@ public static class ExplorerItemFilter
         if (!showHidden && item.IsHidden)
             return false;
 
-        return string.IsNullOrWhiteSpace(text)
-            || item.Name.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase);
+        return FileNameQueryMatcher.IsMatch(item.Name, text);
     }
 }

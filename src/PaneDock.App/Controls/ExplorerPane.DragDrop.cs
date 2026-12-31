@@ -4,8 +4,10 @@ using System.Collections.Specialized;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using PaneDock.Core.Models;
 using PaneDock.Core.Services;
 
@@ -18,46 +20,59 @@ public partial class ExplorerPane
     private Point? _tabDragStart;
     private TabItem? _tabDragItem;
     private Point? _dragStart;
+    private MouseButton? _dragStartButton;
     private ExplorerEntry? _dragStartItem;
     private ExplorerEntry[]? _dragStartSelection;
+    private bool _suppressNextContextMenu;
+    private bool _isRightButtonDrop;
 
     private void Files_DragSourceMouseDown(object sender, MouseButtonEventArgs e)
+        => BeginFileDragTracking(e, MouseButton.Left);
+
+    private void BeginFileDragTracking(MouseButtonEventArgs e, MouseButton button)
     {
-        _dragStart = null;
-        _dragStartItem = null;
-        _dragStartSelection = null;
-        if (e.ChangedButton != MouseButton.Left || e.OriginalSource is not DependencyObject origin)
+        ClearFileDragTracking();
+        if (e.ChangedButton != button || e.OriginalSource is not DependencyObject origin)
             return;
 
         if (FindEntryContainerItem(origin) is { } entry
             && !entry.IsDrive && !ExplorerLocations.IsThisPc(entry.FullPath))
         {
             _dragStart = e.GetPosition(ActiveFileControl);
+            _dragStartButton = button;
             _dragStartItem = entry;
             // Capture before DataGrid processes MouseDown: clicking one of
             // several selected rows can collapse the selection to that row.
             // Ctrl/Shift clicks should retain their usual selection behavior.
-            if (Keyboard.Modifiers == ModifierKeys.None && ActiveSelectedItems.Contains(entry))
+            var captureSelection = button == MouseButton.Right
+                ? ActiveSelectedItems.Contains(entry)
+                : Keyboard.Modifiers == ModifierKeys.None && ActiveSelectedItems.Contains(entry);
+            if (captureSelection)
                 _dragStartSelection = ActiveSelectedItems.OfType<ExplorerEntry>().ToArray();
         }
     }
 
-    private void Files_DragSourceMouseUp(object sender, MouseButtonEventArgs e)
+    private void ClearFileDragTracking()
     {
         _dragStart = null;
+        _dragStartButton = null;
         _dragStartItem = null;
         _dragStartSelection = null;
     }
 
+    private void Files_DragSourceMouseUp(object sender, MouseButtonEventArgs e)
+        => ClearFileDragTracking();
+
     private void Files_DragSourceMouseMove(object sender, MouseEventArgs e)
     {
-        if (_dragStart is not { } start || _dragStartItem is not { } entry)
+        if (_dragStart is not { } start || _dragStartItem is not { } entry || _dragStartButton is not { } button)
             return;
-        if (e.LeftButton != MouseButtonState.Pressed)
+        var isPressed = button == MouseButton.Left
+            ? e.LeftButton == MouseButtonState.Pressed
+            : e.RightButton == MouseButtonState.Pressed;
+        if (!isPressed)
         {
-            _dragStart = null;
-            _dragStartItem = null;
-            _dragStartSelection = null;
+            ClearFileDragTracking();
             return;
         }
 
@@ -69,9 +84,7 @@ public partial class ExplorerPane
         var selected = _dragStartSelection is { Length: > 1 } snapshot
             ? snapshot : ActiveSelectedItems.OfType<ExplorerEntry>().ToArray();
         var paths = FileDropCopyPolicy.GetDraggedPaths(selected, entry);
-        _dragStart = null;
-        _dragStartItem = null;
-        _dragStartSelection = null;
+        ClearFileDragTracking();
         if (paths.Length == 0)
             return;
 
@@ -85,17 +98,79 @@ public partial class ExplorerPane
                     ActiveSelectedItems.Add(item);
             }
         }
-        var files = new StringCollection();
-        files.AddRange(paths);
-        var data = new DataObject();
-        data.SetFileDropList(files);
-        // Always advertise Copy, never Move. Shift-key dragging must not delete sources.
-        using var preferredEffect = new MemoryStream(BitConverter.GetBytes(1));
-        data.SetData("Preferred DropEffect", preferredEffect, autoConvert: false);
+        var sourceControl = ActiveFileControl;
+        var sourceFolder = SelectedTab?.Path;
+
+        if (button == MouseButton.Left)
+        {
+            var files = new StringCollection();
+            files.AddRange(paths);
+            var data = new DataObject();
+            data.SetFileDropList(files);
+            // Always advertise Copy, never Move. Shift-key dragging must not delete sources.
+            using var preferredEffect = new MemoryStream(BitConverter.GetBytes(ShellFileOperation.DropEffectCopy));
+            data.SetData(ShellFileOperation.PreferredDropEffectFormat, preferredEffect, autoConvert: false);
+            try
+            {
+                e.Handled = true;
+                DragDrop.DoDragDrop(sourceControl, data, DragDropEffects.Copy);
+            }
+            catch (Exception ex) when (ShellFileOperation.IsUserCancellation(ex))
+            {
+                // Esc or cancellation of a Windows drag is not an error.
+            }
+            catch (Exception ex) when (ex is ExternalException or IOException
+                                        or ArgumentException or InvalidOperationException)
+            {
+                Status.Text = "드래그 시작 실패: " + ex.Message;
+            }
+            return;
+        }
+
+        _suppressNextContextMenu = true;
+        var ownerHwnd = Window.GetWindow(this) is { } owner
+            ? new WindowInteropHelper(owner).Handle : 0;
+        QueryContinueDragEventHandler? queryContinue = null;
         try
         {
             e.Handled = true;
-            DragDrop.DoDragDrop(ActiveFileControl, data, DragDropEffects.Copy);
+            var shellResult = ShellDragDropService.RunRightClickDrag(ownerHwnd, sourceFolder, paths);
+            if (shellResult.Supported)
+            {
+                if (shellResult.Moved
+                    && !string.IsNullOrWhiteSpace(sourceFolder)
+                    && !ExplorerLocations.IsThisPc(sourceFolder))
+                {
+                    FileLocationsChanged?.Invoke([sourceFolder]);
+                }
+            }
+            else
+            {
+                // Fallback when items span multiple Shell parent folders (e.g. search/virtual).
+                var files = new StringCollection();
+                files.AddRange(paths);
+                var data = new DataObject();
+                data.SetFileDropList(files);
+                queryContinue = (_, args) =>
+                {
+                    if (args.EscapePressed || (args.KeyStates & DragDropKeyStates.LeftMouseButton) != 0)
+                        args.Action = DragAction.Cancel;
+                    else if ((args.KeyStates & DragDropKeyStates.RightMouseButton) == 0)
+                        args.Action = DragAction.Drop;
+                    else
+                        args.Action = DragAction.Continue;
+                    args.Handled = true;
+                };
+                sourceControl.QueryContinueDrag += queryContinue;
+                var resultEffect = DragDrop.DoDragDrop(
+                    sourceControl, data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+                if ((resultEffect.HasFlag(DragDropEffects.Move) || ShellFileOperation.DidPerformedDropEffectMove(data))
+                    && !string.IsNullOrWhiteSpace(sourceFolder)
+                    && !ExplorerLocations.IsThisPc(sourceFolder))
+                {
+                    FileLocationsChanged?.Invoke([sourceFolder]);
+                }
+            }
         }
         catch (Exception ex) when (ShellFileOperation.IsUserCancellation(ex))
         {
@@ -105,6 +180,12 @@ public partial class ExplorerPane
                                     or ArgumentException or InvalidOperationException)
         {
             Status.Text = "드래그 시작 실패: " + ex.Message;
+        }
+        finally
+        {
+            if (queryContinue is not null)
+                sourceControl.QueryContinueDrag -= queryContinue;
+            Dispatcher.BeginInvoke(() => _suppressNextContextMenu = false, DispatcherPriority.Background);
         }
     }
 
@@ -256,7 +337,7 @@ public partial class ExplorerPane
         if (IsInternalTabDrag(e))
             ShowTabTransferEffect(e, null);
         else
-            ShowCopyDropEffect(e, GetDataGridDropFolder(e));
+            ShowFileDropEffect(e, GetDataGridDropFolder(e));
     }
 
     private void Pane_DragOver(object sender, DragEventArgs e)
@@ -264,7 +345,7 @@ public partial class ExplorerPane
         if (IsInternalTabDrag(e))
             ShowTabTransferEffect(e, null);
         else
-            ShowCopyDropEffect(e, SelectedTab?.Path);
+            ShowFileDropEffect(e, SelectedTab?.Path);
     }
 
     private void FolderTree_DragOver(object sender, DragEventArgs e)
@@ -272,7 +353,7 @@ public partial class ExplorerPane
         if (IsInternalTabDrag(e))
             ShowTabTransferEffect(e, null);
         else
-            ShowCopyDropEffect(e, GetTreeDropFolder(e));
+            ShowFileDropEffect(e, GetTreeDropFolder(e));
     }
 
     private void Tab_DragOver(object sender, DragEventArgs e)
@@ -280,17 +361,39 @@ public partial class ExplorerPane
         if (IsInternalTabDrag(e))
             ShowTabTransferEffect(e, sender as TabItem);
         else
-            ShowCopyDropEffect(e, sender is TabItem tab ? GetTabDropFolder(tab) : null);
+            ShowFileDropEffect(e, sender is TabItem tab ? GetTabDropFolder(tab) : null);
     }
 
-    private void ShowCopyDropEffect(DragEventArgs e, string? folder)
+    private void ShowFileDropEffect(DragEventArgs e, string? folder)
     {
         e.Handled = true;
+        var isRightDrag = (e.KeyStates & DragDropKeyStates.RightMouseButton) != 0;
+        _isRightButtonDrop = isRightDrag;
+        if (_fileOperationRunning)
+        {
+            e.Effects = DragDropEffects.None;
+            return;
+        }
+
         var paths = GetDropPaths(e);
-        var canCopy = !_fileOperationRunning
-            && (e.AllowedEffects & DragDropEffects.Copy) == DragDropEffects.Copy
+        if (!isRightDrag)
+        {
+            var canCopyOnly = (e.AllowedEffects & DragDropEffects.Copy) == DragDropEffects.Copy
+                && FileDropCopyPolicy.GetRejectionReason(paths, folder, verifyExists: false) is null;
+            e.Effects = canCopyOnly ? DragDropEffects.Copy : DragDropEffects.None;
+            return;
+        }
+
+        var canCopy = (e.AllowedEffects & DragDropEffects.Copy) != 0
             && FileDropCopyPolicy.GetRejectionReason(paths, folder, verifyExists: false) is null;
-        e.Effects = canCopy ? DragDropEffects.Copy : DragDropEffects.None;
+        var canMove = (e.AllowedEffects & DragDropEffects.Move) != 0
+            && FileDropCopyPolicy.GetMoveRejectionReason(paths, folder, verifyExists: false) is null;
+        var canLink = (e.AllowedEffects & DragDropEffects.Link) != 0
+            && FileDropCopyPolicy.GetShortcutRejectionReason(paths, folder, verifyExists: false) is null;
+        e.Effects = canCopy ? DragDropEffects.Copy
+            : canLink ? DragDropEffects.Link
+            : canMove ? DragDropEffects.Move
+            : DragDropEffects.None;
     }
 
     private async void Files_Drop(object sender, DragEventArgs e)
@@ -298,7 +401,7 @@ public partial class ExplorerPane
         if (IsInternalTabDrag(e))
             DropInternalTab(e, null);
         else
-            await CopyDroppedItemsAsync(e, GetDataGridDropFolder(e));
+            await HandleFileDropAsync(e, GetDataGridDropFolder(e));
     }
 
     private async void Pane_Drop(object sender, DragEventArgs e)
@@ -306,7 +409,7 @@ public partial class ExplorerPane
         if (IsInternalTabDrag(e))
             DropInternalTab(e, null);
         else
-            await CopyDroppedItemsAsync(e, SelectedTab?.Path);
+            await HandleFileDropAsync(e, SelectedTab?.Path);
     }
 
     private async void FolderTree_Drop(object sender, DragEventArgs e)
@@ -314,7 +417,7 @@ public partial class ExplorerPane
         if (IsInternalTabDrag(e))
             DropInternalTab(e, null);
         else
-            await CopyDroppedItemsAsync(e, GetTreeDropFolder(e));
+            await HandleFileDropAsync(e, GetTreeDropFolder(e));
     }
 
     private async void Tab_Drop(object sender, DragEventArgs e)
@@ -322,7 +425,92 @@ public partial class ExplorerPane
         if (IsInternalTabDrag(e))
             DropInternalTab(e, sender as TabItem);
         else
-            await CopyDroppedItemsAsync(e, sender is TabItem tab ? GetTabDropFolder(tab) : null);
+            await HandleFileDropAsync(e, sender is TabItem tab ? GetTabDropFolder(tab) : null);
+    }
+
+    private async Task HandleFileDropAsync(DragEventArgs e, string? target)
+    {
+        var isRightDrag = _isRightButtonDrop || (e.KeyStates & DragDropKeyStates.RightMouseButton) != 0;
+        _isRightButtonDrop = false;
+        if (!isRightDrag)
+        {
+            await CopyDroppedItemsAsync(e, target);
+            return;
+        }
+
+        // Extract drop payload and cursor position synchronously before returning
+        // from Drop, because the COM IDataObject becomes invalid afterwards.
+        var sources = GetDropPaths(e);
+        var allowed = e.AllowedEffects;
+        var dropPos = e.GetPosition(this);
+        e.Handled = true;
+        e.Effects = DragDropEffects.None;
+
+        if (_fileOperationRunning || sources is null || sources.Length == 0
+            || string.IsNullOrWhiteSpace(target) || ExplorerLocations.IsThisPc(target))
+            return;
+
+        var canCopy = (allowed & DragDropEffects.Copy) != 0
+            && FileDropCopyPolicy.GetRejectionReason(sources, target, verifyExists: false) is null;
+        var canMove = (allowed & DragDropEffects.Move) != 0
+            && FileDropCopyPolicy.GetMoveRejectionReason(sources, target, verifyExists: false) is null;
+        var canLink = (allowed & DragDropEffects.Link) != 0
+            && FileDropCopyPolicy.GetShortcutRejectionReason(sources, target, verifyExists: false) is null;
+
+        if (!canCopy && !canMove && !canLink)
+        {
+            Status.Text = FileDropCopyPolicy.GetRejectionReason(sources, target, verifyExists: false)
+                ?? "이 위치에 드롭할 수 없습니다.";
+            return;
+        }
+
+        _ = Dispatcher.BeginInvoke(
+            () => ShowRightDropContextMenu(sources, target, canCopy, canMove, canLink, dropPos),
+            DispatcherPriority.Input);
+    }
+
+    private void ShowRightDropContextMenu(
+        string[] sources, string target, bool canCopy, bool canMove, bool canLink, Point dropPos)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = this,
+            Placement = PlacementMode.RelativePoint,
+            HorizontalOffset = dropPos.X,
+            VerticalOffset = dropPos.Y
+        };
+
+        var copyItem = new MenuItem
+        {
+            Header = "여기에 복사",
+            IsEnabled = canCopy,
+            FontWeight = canCopy ? FontWeights.SemiBold : FontWeights.Normal
+        };
+        copyItem.Click += async (_, _) => await TransferDroppedItemsAsync(sources, target, FileCommand.Copy);
+
+        var moveItem = new MenuItem
+        {
+            Header = "여기에 이동",
+            IsEnabled = canMove
+        };
+        moveItem.Click += async (_, _) => await TransferDroppedItemsAsync(sources, target, FileCommand.Cut);
+
+        var shortcutItem = new MenuItem
+        {
+            Header = "여기에 바로 가기 만들기",
+            IsEnabled = canLink
+        };
+        shortcutItem.Click += async (_, _) => await CreateDroppedShortcutsAsync(sources, target);
+
+        var cancelItem = new MenuItem { Header = "취소" };
+        cancelItem.Click += (_, _) => menu.IsOpen = false;
+
+        menu.Items.Add(copyItem);
+        menu.Items.Add(moveItem);
+        menu.Items.Add(shortcutItem);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(cancelItem);
+        menu.IsOpen = true;
     }
 
     private async Task CopyDroppedItemsAsync(DragEventArgs e, string? target)
@@ -343,15 +531,34 @@ public partial class ExplorerPane
             Status.Text = failure;
             return;
         }
-        if (target is null || sources is null || Window.GetWindow(this) is not { } owner)
+        if (target is null || sources is null)
             return;
 
         // A successful drag is only a copy; no move, cut, or clipboard state is changed.
         e.Effects = DragDropEffects.Copy;
+        await TransferDroppedItemsAsync(sources, target, FileCommand.Copy);
+    }
+
+    private async Task TransferDroppedItemsAsync(string[] sources, string target, FileCommand command)
+    {
+        if (_fileOperationRunning || Window.GetWindow(this) is not { } owner)
+            return;
+
+        var isMove = command == FileCommand.Cut;
+        var changed = new List<string> { target };
+        if (isMove)
+        {
+            foreach (var source in sources)
+            {
+                if (Path.IsPathFullyQualified(source) && Path.GetDirectoryName(source) is { } parent)
+                    changed.Add(parent);
+            }
+        }
+
         _fileOperationRunning = true;
         try
         {
-            var check = await Task.Run(() => FileTransferPreflight.Check(sources, target));
+            var check = await Task.Run(() => FileTransferPreflight.Check(sources, target, moving: isMove));
             if (!check.CanProceed)
             {
                 Status.Text = check.Error!;
@@ -359,23 +566,61 @@ public partial class ExplorerPane
             }
             if (!ConfirmFileConflicts(owner, check.Collisions))
             {
-                Status.Text = "이름 충돌이 있는 복사를 취소했습니다.";
+                Status.Text = isMove
+                    ? "이름 충돌이 있는 이동을 취소했습니다."
+                    : "이름 충돌이 있는 복사를 취소했습니다.";
                 return;
             }
 
             var result = await ShellFileOperation.RunDetailedAsync(
-                new WindowInteropHelper(owner).Handle, FileCommand.Copy, target, sources);
-            ShowFileFeedback(result.Describe(FileCommand.Copy));
+                new WindowInteropHelper(owner).Handle, command, target, sources);
+            ShowFileFeedback(result.Describe(command));
             if (result.Error is not null)
-                MessageBox.Show(owner, result.Describe(FileCommand.Copy)
-                    + "\n\n" + result.Error, "파일 복사 오류",
+                MessageBox.Show(owner, result.Describe(command)
+                    + "\n\n" + result.Error, isMove ? "파일 이동 오류" : "파일 복사 오류",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch (Exception ex) when (ex is ExternalException or IOException or ArgumentException
                                    or UnauthorizedAccessException or NotSupportedException)
         {
-            Status.Text = "복사 실패: " + ex.Message;
-            MessageBox.Show(owner, "항목을 복사할 수 없습니다.\n\n" + ex.Message,
+            Status.Text = (isMove ? "이동 실패: " : "복사 실패: ") + ex.Message;
+            MessageBox.Show(owner, (isMove ? "항목을 이동할 수 없습니다.\n\n" : "항목을 복사할 수 없습니다.\n\n") + ex.Message,
+                "PaneDock", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _fileOperationRunning = false;
+            FileLocationsChanged?.Invoke(changed.Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
+        }
+    }
+
+    private async Task CreateDroppedShortcutsAsync(string[] sources, string target)
+    {
+        if (_fileOperationRunning || Window.GetWindow(this) is not { } owner)
+            return;
+
+        _fileOperationRunning = true;
+        try
+        {
+            var error = await Task.Run(() =>
+                FileDropCopyPolicy.GetShortcutRejectionReason(sources, target, verifyExists: true));
+            if (error is not null)
+            {
+                Status.Text = error;
+                return;
+            }
+
+            var result = await ShellShortcutService.CreateShortcutsAsync(target, sources);
+            ShowFileFeedback(result.Describe());
+            if (result.Error is not null)
+                MessageBox.Show(owner, result.Describe() + "\n\n" + result.Error,
+                    "바로 가기 만들기 오류", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception ex) when (ex is ExternalException or IOException or ArgumentException
+                                   or UnauthorizedAccessException or NotSupportedException)
+        {
+            Status.Text = "바로 가기 만들기 실패: " + ex.Message;
+            MessageBox.Show(owner, "바로 가기를 만들 수 없습니다.\n\n" + ex.Message,
                 "PaneDock", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally

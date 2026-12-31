@@ -47,9 +47,39 @@ internal static class ShellFileOperation
     private const uint RecycleOnDelete = 0x00080000;
     private const uint WarnBeforePermanentDelete = 0x4000;
     internal const string PreferredDropEffectFormat = "Preferred DropEffect";
+    internal const string PerformedDropEffectFormat = "Performed DropEffect";
+    internal const string LogicalPerformedDropEffectFormat = "Logical Performed DropEffect";
     internal const int DropEffectCopy = 1;
     internal const int DropEffectMove = 2;
+    internal const int DropEffectLink = 4;
     private static readonly Guid ShellItemId = new("43826d1e-e718-42ee-bc55-a1e261c37bfe");
+
+    internal static bool DidPerformedDropEffectMove(IDataObject? data)
+    {
+        if (data is null)
+            return false;
+
+        foreach (var format in new[] { LogicalPerformedDropEffectFormat, PerformedDropEffectFormat })
+        {
+            try
+            {
+                if (!data.GetDataPresent(format, autoConvert: false))
+                    continue;
+                var rawEffect = data.GetData(format, autoConvert: false);
+                if (rawEffect is null && data.TryGetData<MemoryStream>(format, autoConvert: false, out var streamEffect))
+                    rawEffect = streamEffect;
+                if (TryReadDropEffectValue(rawEffect, out var dropEffect)
+                    && (dropEffect & DropEffectMove) != 0)
+                    return true;
+            }
+            catch (Exception ex) when (ex is ExternalException or COMException or InvalidOperationException)
+            {
+                // Ignore transient clipboard/OLE data read errors from external drop targets.
+            }
+        }
+
+        return false;
+    }
 
     internal static void CopyPathsToClipboard(IReadOnlyList<string> paths, bool cut = false)
     {

@@ -14,7 +14,7 @@
         <shell:WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0"
                             CornerRadius="0" UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
-    <Grid Margin="16,0,16,12">
+    <Grid x:Name="RootLayoutGrid" Margin="16,0,16,12" SizeChanged="RootLayoutGrid_SizeChanged">
         <Grid.RowDefinitions>
             <RowDefinition Height="44"/>
             <RowDefinition Height="52"/>
@@ -53,7 +53,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <TextBox x:Name="GlobalSearchBox" Grid.Column="0" Height="28" MinWidth="120"
-                         VerticalContentAlignment="Center" ToolTip="전체 검색 (Ctrl+E, F3) · Enter: 검색 · Esc: 닫기"
+                         VerticalContentAlignment="Center" ToolTip="전체 검색 (Ctrl+E, F3) · dev*.exe, *.pdf 등 와일드카드(*, ?) 지원 · Enter: 검색 · Esc: 닫기"
                          shell:WindowChrome.IsHitTestVisibleInChrome="True"
                          TextChanged="GlobalSearch_TextChanged"
                          KeyDown="GlobalSearch_KeyDown"
@@ -129,56 +129,15 @@
                         AutomationProperties.Name="닫기" ToolTip="닫기" Click="Close_Click"/>
             </StackPanel>
         </Grid>
-        <Grid x:Name="MainToolbarGrid" Grid.Row="1" VerticalAlignment="Center"
-              SizeChanged="MainToolbar_SizeChanged">
+        <Grid x:Name="MainToolbarGrid" Grid.Row="1" VerticalAlignment="Center">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*" MinWidth="8"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                <StackPanel x:Name="LayoutButtonsPanel" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock x:Name="LayoutCaptionText" Text="레이아웃" VerticalAlignment="Center" Margin="4,0,8,0"
-                               Foreground="{DynamicResource TextSecondary}" FontWeight="SemiBold"/>
-                    <Button Tag="Single" Padding="7,4" ToolTip="단일 패널" Click="Layout_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconLayoutSingle}"/>
-                            <TextBlock Text="1" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Tag="TwoColumns" Padding="7,4" ToolTip="좌우 2분할" Click="Layout_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconLayoutTwoColumns}"/>
-                            <TextBlock Text="2↔" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Tag="TwoRows" Padding="7,4" ToolTip="상하 2분할" Click="Layout_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconLayoutTwoRows}"/>
-                            <TextBlock Text="2↕" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Tag="ThreeLeft" Padding="7,4" ToolTip="왼쪽 1개, 오른쪽 상하 2개" Click="Layout_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconLayoutThreeLeft}"/>
-                            <TextBlock Text="3L" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Tag="ThreeTop" Padding="7,4" ToolTip="위쪽 1개, 아래쪽 좌우 2개" Click="Layout_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconLayoutThreeTop}"/>
-                            <TextBlock Text="3T" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Tag="FourGrid" Padding="7,4" ToolTip="2×2 4분할" Click="Layout_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,4,0" Source="{StaticResource IconLayoutFourGrid}"/>
-                            <TextBlock Text="4" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-                <ComboBox x:Name="LayoutComboBox" Visibility="Collapsed"
-                          MinWidth="118" Height="30" Margin="2" Padding="7,3"
+                <ComboBox x:Name="LayoutComboBox"
+                          Width="144" Height="30" Margin="2" Padding="7,3"
                           VerticalContentAlignment="Center"
                           ToolTip="패널 레이아웃 선택"
                           AutomationProperties.Name="패널 레이아웃 선택"
@@ -213,10 +172,22 @@
                             <TextBlock Text="3T 3분할(상)" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ComboBoxItem>
+                    <ComboBoxItem Tag="ThreeRows">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,6,0" Source="{StaticResource IconLayoutThreeRows}"/>
+                            <TextBlock Text="3↕ 3분할(세로)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
                     <ComboBoxItem Tag="FourGrid">
                         <StackPanel Orientation="Horizontal">
                             <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,6,0" Source="{StaticResource IconLayoutFourGrid}"/>
                             <TextBlock Text="4 2×2" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+                    <ComboBoxItem Tag="FourRows">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Style="{StaticResource ToolbarIcon}" Width="14" Height="14" Margin="0,0,6,0" Source="{StaticResource IconLayoutFourRows}"/>
+                            <TextBlock Text="4↕ 4분할(세로)" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ComboBoxItem>
                 </ComboBox>

@@ -17,6 +17,13 @@ internal static class UpdateHistoryCatalog
 
     internal static IReadOnlyList<BuiltInReleaseEntry> Entries { get; } =
     [
+        new(new Version(1, 4, 2), "2026-12-31",
+            "• 세로 모니터용 '세로 3분할(3↕)'·'세로 4분할(4↕)' 레이아웃 추가(다중 분할선 드래그 및 행별 분할 비율 자동 저장/복원, 총 8가지 레이아웃 지원)\n" +
+            "• 상단 레이아웃 선택을 콤보박스로 단일화하고 드롭다운 열기 시 너비가 우측으로 계속 늘어나던 ComboBox 템플릿 레이아웃 루프 수정\n" +
+            "• 반응형 툴바·패널 주소창 크기 감지 대상을 외부 컨테이너(RootLayoutGrid/ExplorerPane)로 분리하고 히스테리시스(24px) 적용으로 경계 떨림 방지"),
+        new(new Version(1, 4, 1), "2026-12-30",
+            "• 우클릭 드래그 앤 드롭 지원: Windows 탐색기/바탕화면으로 우클릭 드래그 시 네이티브 Shell 메뉴(여기에 복사·여기에 이동·여기에 바로 가기 만들기) 표시 및 PaneDock 내부(패널·폴더·트리·탭) 우클릭 드롭 메뉴·.lnk 바로 가기 생성 추가\n" +
+            "• Everything 검색, 직접 검색 및 현재 폴더 필터(Ctrl+F)에서 Windows 탐색기 방식의 와일드카드(dev*.exe, *.pdf, ?, |, !) 검색 지원"),
         new(new Version(1, 4, 0), "2026-12-29",
             "• 멀티컬러 벡터 아이콘 세트 적용, 창 크기에 따른 반응형 툴바·레이아웃 콤보박스 전환 및 다운로드 폴더 고정 버튼 추가\n" +
             "• Windows 탐색기 스타일 '날짜별 그룹 보기(폴더·파일 통합)', '썸네일(격자) 보기' 및 상시 '숨김 파일 표시(Ctrl+H)' 버튼·반투명 표시 추가\n" +

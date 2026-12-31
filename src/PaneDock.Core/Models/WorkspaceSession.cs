@@ -40,6 +40,14 @@ public sealed class PaneSplitRatios
 {
     public double FirstColumn { get; set; } = 0.5;
     public double FirstRow { get; set; } = 0.5;
+    public List<double>? RowWeights { get; set; }
+
+    public PaneSplitRatios Clone() => new()
+    {
+        FirstColumn = FirstColumn,
+        FirstRow = FirstRow,
+        RowWeights = RowWeights?.ToList()
+    };
 }
 
 public sealed class PaneSession

@@ -68,6 +68,13 @@ public partial class ExplorerPane
 
     private void Files_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
+        if (_suppressNextContextMenu && e.CursorLeft >= 0 && e.CursorTop >= 0)
+        {
+            _suppressNextContextMenu = false;
+            e.Handled = true;
+            return;
+        }
+
         if (TryShowShellMenu(e.CursorLeft < 0 || e.CursorTop < 0))
             e.Handled = true;
         else
@@ -161,6 +168,7 @@ public partial class ExplorerPane
 
     private void Files_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
+        _suppressNextContextMenu = false;
         if (e.OriginalSource is DependencyObject source && FindEntryContainerItem(source) is { } entry)
         {
             if (!ActiveSelectedItems.Contains(entry))
@@ -170,6 +178,7 @@ public partial class ExplorerPane
         {
             ClearActiveSelection();
         }
+        BeginFileDragTracking(e, MouseButton.Right);
     }
 
     private async void FileCommand_Click(object sender, RoutedEventArgs e)

@@ -29,6 +29,10 @@ public partial class ExplorerPane : UserControl
     private bool _applyingSnapshot;
     private int _tabCounter;
     private IReadOnlyList<string> _pinnedFolders = [];
+    // Active OuterBorder (2+2) + NavBarGrid horizontal Margin (5+5) so active/inactive
+    // border thickness toggles never shift the measured nav bar width.
+    private const double NavBarHorizontalChrome = 14;
+    private bool? _isNavBarCompact;
 
     public event EventHandler? Activated;
     public event EventHandler? GlobalSearchRequested;
@@ -973,15 +977,24 @@ public partial class ExplorerPane : UserControl
             _ = NavigateOrOpenUnlockedTabAsync(tab, downloadsPath, addHistory: true);
     }
 
-    private void NavBarGrid_SizeChanged(object sender, SizeChangedEventArgs e) =>
-        UpdateNavBarCompactState(e.NewSize.Width);
+    private void ExplorerPane_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged && _isNavBarCompact.HasValue)
+            return;
+
+        UpdateNavBarCompactState(e.NewSize.Width - NavBarHorizontalChrome);
+    }
 
     private void UpdateNavBarCompactState(double availableWidth)
     {
         if (DrivesButtonLabel is null || DesktopButtonLabel is null || DownloadsButtonLabel is null)
             return;
 
-        var compact = ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(availableWidth);
+        var compact = ToolbarLayoutPolicy.ShouldCompactPaneShortcuts(availableWidth, _isNavBarCompact);
+        if (_isNavBarCompact == compact)
+            return;
+
+        _isNavBarCompact = compact;
         var labelVisibility = compact ? Visibility.Collapsed : Visibility.Visible;
         var iconMargin = compact ? new Thickness(0) : new Thickness(0, 0, 4, 0);
         var buttonPadding = compact ? new Thickness(6, 0, 6, 0) : new Thickness(7, 0, 7, 0);

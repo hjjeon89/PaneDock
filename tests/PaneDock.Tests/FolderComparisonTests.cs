@@ -63,12 +63,16 @@ public sealed class FolderComparisonTests
         Assert.AreEqual(2, FolderComparisonService.GetMirrorTargetPaneNumber(1, PaneLayout.TwoColumns));
         Assert.AreEqual(1, FolderComparisonService.GetMirrorTargetPaneNumber(2, PaneLayout.TwoColumns));
         Assert.AreEqual(1, FolderComparisonService.GetMirrorTargetPaneNumber(3, PaneLayout.ThreeLeft));
+        Assert.AreEqual(1, FolderComparisonService.GetMirrorTargetPaneNumber(3, PaneLayout.ThreeRows));
         Assert.AreEqual(4, FolderComparisonService.GetMirrorTargetPaneNumber(3, PaneLayout.FourGrid));
+        Assert.AreEqual(4, FolderComparisonService.GetMirrorTargetPaneNumber(3, PaneLayout.FourRows));
 
         Assert.IsNull(FolderComparisonService.GetComparePanePair(1, PaneLayout.Single));
         Assert.AreEqual((1, 2), FolderComparisonService.GetComparePanePair(2, PaneLayout.TwoColumns));
         Assert.AreEqual((2, 3), FolderComparisonService.GetComparePanePair(2, PaneLayout.ThreeTop));
+        Assert.AreEqual((2, 3), FolderComparisonService.GetComparePanePair(2, PaneLayout.ThreeRows));
         Assert.AreEqual((4, 1), FolderComparisonService.GetComparePanePair(4, PaneLayout.FourGrid));
+        Assert.AreEqual((4, 1), FolderComparisonService.GetComparePanePair(4, PaneLayout.FourRows));
 
         Assert.IsNull(FolderComparisonService.GetExpandedLayoutForPane(1, PaneLayout.Single));
         Assert.AreEqual(PaneLayout.TwoColumns, FolderComparisonService.GetExpandedLayoutForPane(2, PaneLayout.Single));

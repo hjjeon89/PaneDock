@@ -59,6 +59,7 @@ public sealed class FileSearchService
         IReadOnlyList<string> roots, string query, bool recursive,
         IProgress<FileSearchProgress>? progress, CancellationToken token, int limit)
     {
+        var matcher = FileNameQueryMatcher.Create(query);
         var stack = new Stack<string>();
         foreach (var root in roots.Reverse())
         {
@@ -102,7 +103,7 @@ public sealed class FileSearchService
                     var isLink = (attributes & FileAttributes.ReparsePoint) != 0;
                     if (recursive && isDirectory && !isLink)
                         stack.Push(entry.FullName);
-                    if (!entry.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+                    if (!matcher.IsMatch(entry.Name))
                         continue;
 
                     long? size = null;

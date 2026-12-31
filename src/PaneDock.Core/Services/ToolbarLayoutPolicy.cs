@@ -3,10 +3,7 @@ namespace PaneDock.Core.Services;
 /// <summary>
 /// Responsive display state for the main window toolbar.
 /// </summary>
-public readonly record struct MainToolbarLayoutState(
-    bool UseLayoutComboBox,
-    bool ShowLayoutCaption,
-    bool CompactActionButtons);
+public readonly record struct MainToolbarLayoutState(bool CompactActionButtons);
 
 /// <summary>
 /// Computes responsive toolbar and pane navigation-bar thresholds so controls
@@ -14,32 +11,35 @@ public readonly record struct MainToolbarLayoutState(
 /// </summary>
 public static class ToolbarLayoutPolicy
 {
-    public const double FullLayoutThreshold = 1150;
-    public const double FullLayoutCompareThreshold = 1300;
     public const double CompactActionsThreshold = 880;
     public const double CompactActionsCompareThreshold = 1030;
     public const double PaneCompactShortcutsThreshold = 570;
+    public const double Hysteresis = 24;
 
     /// <summary>
-    /// Determines whether the main toolbar should show the 6 layout buttons or
-    /// collapse them into a ComboBox, and whether action buttons should compact
-    /// to icon-only mode.
+    /// Determines whether main toolbar action buttons should compact to icon-only mode.
     /// </summary>
-    public static MainToolbarLayoutState ComputeMainToolbar(double availableWidth, bool compareActive)
+    public static MainToolbarLayoutState ComputeMainToolbar(double availableWidth, bool compareActive) =>
+        ComputeMainToolbar(availableWidth, compareActive, currentState: null);
+
+    /// <summary>
+    /// Determines the responsive toolbar state with optional hysteresis relative to
+    /// <paramref name="currentState"/> so boundary widths do not oscillate.
+    /// </summary>
+    public static MainToolbarLayoutState ComputeMainToolbar(
+        double availableWidth,
+        bool compareActive,
+        MainToolbarLayoutState? currentState)
     {
         if (double.IsNaN(availableWidth) || double.IsInfinity(availableWidth) || availableWidth <= 0)
-            return new MainToolbarLayoutState(UseLayoutComboBox: false, ShowLayoutCaption: true, CompactActionButtons: false);
+            return currentState ?? new MainToolbarLayoutState(CompactActionButtons: false);
 
-        var fullThreshold = compareActive ? FullLayoutCompareThreshold : FullLayoutThreshold;
         var compactThreshold = compareActive ? CompactActionsCompareThreshold : CompactActionsThreshold;
+        var effectiveCompact = currentState is { CompactActionButtons: true }
+            ? compactThreshold + Hysteresis
+            : compactThreshold;
 
-        if (availableWidth >= fullThreshold)
-            return new MainToolbarLayoutState(UseLayoutComboBox: false, ShowLayoutCaption: true, CompactActionButtons: false);
-
-        if (availableWidth >= compactThreshold)
-            return new MainToolbarLayoutState(UseLayoutComboBox: true, ShowLayoutCaption: false, CompactActionButtons: false);
-
-        return new MainToolbarLayoutState(UseLayoutComboBox: true, ShowLayoutCaption: false, CompactActionButtons: true);
+        return new MainToolbarLayoutState(CompactActionButtons: availableWidth < effectiveCompact);
     }
 
     /// <summary>
@@ -47,6 +47,21 @@ public static class ToolbarLayoutPolicy
     /// buttons (PC, Desktop, Downloads) should hide text labels and show icons only.
     /// </summary>
     public static bool ShouldCompactPaneShortcuts(double paneNavWidth) =>
-        !double.IsNaN(paneNavWidth) && !double.IsInfinity(paneNavWidth)
-        && paneNavWidth > 0 && paneNavWidth < PaneCompactShortcutsThreshold;
+        ShouldCompactPaneShortcuts(paneNavWidth, currentlyCompact: null);
+
+    /// <summary>
+    /// Returns true when a pane's navigation bar should compact shortcut buttons,
+    /// applying hysteresis when expanding from <paramref name="currentlyCompact"/>.
+    /// </summary>
+    public static bool ShouldCompactPaneShortcuts(double paneNavWidth, bool? currentlyCompact)
+    {
+        if (double.IsNaN(paneNavWidth) || double.IsInfinity(paneNavWidth) || paneNavWidth <= 0)
+            return currentlyCompact ?? false;
+
+        var threshold = currentlyCompact == true
+            ? PaneCompactShortcutsThreshold + Hysteresis
+            : PaneCompactShortcutsThreshold;
+
+        return paneNavWidth < threshold;
+    }
 }

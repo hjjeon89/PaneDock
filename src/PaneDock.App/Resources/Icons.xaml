@@ -548,6 +548,29 @@
         </DrawingImage.Drawing>
     </DrawingImage>
 
+    <DrawingImage x:Key="IconLayoutThreeRows">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L16,0 L16,16 L0,16 Z"/>
+                <GeometryDrawing Brush="#3B82F6" Geometry="M1.6,1.6 L14.4,1.6 L14.4,5.0 L1.6,5.0 Z"/>
+                <GeometryDrawing Brush="#0EA5E9" Geometry="M1.6,6.3 L14.4,6.3 L14.4,9.7 L1.6,9.7 Z"/>
+                <GeometryDrawing Brush="#10B981" Geometry="M1.6,11.0 L14.4,11.0 L14.4,14.4 L1.6,14.4 Z"/>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconLayoutFourRows">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L16,0 L16,16 L0,16 Z"/>
+                <GeometryDrawing Brush="#3B82F6" Geometry="M1.6,1.4 L14.4,1.4 L14.4,3.8 L1.6,3.8 Z"/>
+                <GeometryDrawing Brush="#0EA5E9" Geometry="M1.6,4.8 L14.4,4.8 L14.4,7.2 L1.6,7.2 Z"/>
+                <GeometryDrawing Brush="#10B981" Geometry="M1.6,8.2 L14.4,8.2 L14.4,10.6 L1.6,10.6 Z"/>
+                <GeometryDrawing Brush="#F59E0B" Geometry="M1.6,11.6 L14.4,11.6 L14.4,14.0 L1.6,14.0 Z"/>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
     <!-- Git Action Icons -->
     <DrawingImage x:Key="IconGitCommit">
         <DrawingImage.Drawing>

@@ -47,7 +47,9 @@ public static class AppIcons
         "IconLayoutTwoRows",
         "IconLayoutThreeLeft",
         "IconLayoutThreeTop",
+        "IconLayoutThreeRows",
         "IconLayoutFourGrid",
+        "IconLayoutFourRows",
         "IconGitCommit",
         "IconGitPush",
         "IconGitPull",
@@ -91,7 +93,9 @@ public static class AppIcons
         PaneLayout.TwoRows => "IconLayoutTwoRows",
         PaneLayout.ThreeLeft => "IconLayoutThreeLeft",
         PaneLayout.ThreeTop => "IconLayoutThreeTop",
+        PaneLayout.ThreeRows => "IconLayoutThreeRows",
         PaneLayout.FourGrid => "IconLayoutFourGrid",
+        PaneLayout.FourRows => "IconLayoutFourRows",
         _ => "IconLayoutSingle"
     };
 

@@ -101,24 +101,26 @@ public sealed class UpdateCheckTests
         Assert.IsFalse(UpdateCheckService.ShouldAutoCheck(now.AddHours(-6), now));
         Assert.IsTrue(UpdateCheckService.ShouldAutoCheck(now.AddHours(-12), now));
 
+        var current = UpdateHistoryCatalog.Entries[0].Version;
+        var nextVersion = new Version(current.Major, current.Minor + 1, 0);
         var remote = new UpdateCheckResult(
-            new Version(1, 2, 0),
-            new ReleaseNoteInfo(new Version(1, 3, 0), "PaneDockV1.3.0", "V1.3.0",
+            current,
+            new ReleaseNoteInfo(nextVersion, $"PaneDockV{nextVersion}", $"V{nextVersion}",
                 "Remote release notes", UpdateCheckService.ReleasesPageUrl, null,
-                new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero)),
+                new DateTimeOffset(2026, 12, 31, 0, 0, 0, TimeSpan.Zero)),
             [
-                new ReleaseNoteInfo(new Version(1, 3, 0), "PaneDockV1.3.0", "V1.3.0",
+                new ReleaseNoteInfo(nextVersion, $"PaneDockV{nextVersion}", $"V{nextVersion}",
                     "Remote release notes", UpdateCheckService.ReleasesPageUrl, null,
-                    new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero))
+                    new DateTimeOffset(2026, 12, 31, 0, 0, 0, TimeSpan.Zero))
             ],
             IsUpdateAvailable: true,
             Succeeded: true);
 
-        var summary = UpdateHistoryCatalog.BuildSummaryText(new Version(1, 2, 0), remote);
-        StringAssert.Contains(summary, "V1.3.0");
+        var summary = UpdateHistoryCatalog.BuildSummaryText(current, remote);
+        StringAssert.Contains(summary, $"V{nextVersion}");
         StringAssert.Contains(summary, "[새 버전]");
         StringAssert.Contains(summary, "Remote release notes");
-        StringAssert.Contains(summary, "V1.2.0");
+        StringAssert.Contains(summary, $"V{current}");
         StringAssert.Contains(summary, "[현재 버전]");
         Assert.IsFalse(summary.Contains("V1.0.0", StringComparison.Ordinal),
             "Summary should show at most the 5 most recent versions.");

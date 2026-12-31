@@ -44,7 +44,7 @@
                         <TextBox Grid.Column="1" x:Name="QueryBox" Height="32"
                                  VerticalContentAlignment="Center" KeyDown="Query_KeyDown"
                                  TextChanged="SearchInputs_Changed"
-                                 ToolTip="Everything 검색 문법 지원: *.pdf, 이름1 이름2, 파일명 일부 입력"/>
+                                 ToolTip="Everything 검색 문법 및 와일드카드 지원: dev*.exe, *.pdf, 이름1 이름2"/>
                         <Button Grid.Column="2" x:Name="SearchButton"
                                 Margin="8,0,0,0" Padding="18,4" Click="Search_Click">
                             <StackPanel Orientation="Horizontal">

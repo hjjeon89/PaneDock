@@ -19,7 +19,9 @@ var expectedCounts = new Dictionary<PaneLayout, int>
     [PaneLayout.TwoRows] = 2,
     [PaneLayout.ThreeLeft] = 3,
     [PaneLayout.ThreeTop] = 3,
-    [PaneLayout.FourGrid] = 4
+    [PaneLayout.ThreeRows] = 3,
+    [PaneLayout.FourGrid] = 4,
+    [PaneLayout.FourRows] = 4
 };
 
 foreach (var (layout, count) in expectedCounts)
@@ -463,6 +465,7 @@ try
         {
             [PaneLayout.TwoColumns] = new() { FirstColumn = 0.32 },
             [PaneLayout.ThreeTop] = new() { FirstRow = 0.61, FirstColumn = 0.42 },
+            [PaneLayout.ThreeRows] = new() { RowWeights = [0.25, 0.35, 0.40] },
             [PaneLayout.FourGrid] = new() { FirstColumn = 0.67, FirstRow = 0.38 }
         },
         Panes =
@@ -490,11 +493,16 @@ try
     Assert(restored.IsDarkTheme, "Dark 테마 저장/로드 실패");
     Assert(restored.WindowPlacement is { IsMaximized: true, Left: 125, Top: 85,
         Width: 1440, Height: 900 }, "창 위치/크기/최대화 상태 왕복 저장 실패");
-    Assert(restored.LayoutRatios.Count == 3 && Math.Abs(restored.LayoutRatios[PaneLayout.TwoColumns].FirstColumn - 0.32) < 1e-8,
+    Assert(restored.LayoutRatios.Count == 4 && Math.Abs(restored.LayoutRatios[PaneLayout.TwoColumns].FirstColumn - 0.32) < 1e-8,
         "레이아웃별 분할 비율 JSON 왕복 저장 오류");
     Assert(Math.Abs(restored.LayoutRatios[PaneLayout.ThreeTop].FirstRow - 0.61) < 1e-8
         && Math.Abs(restored.LayoutRatios[PaneLayout.FourGrid].FirstRow - 0.38) < 1e-8,
         "레이아웃별 가로/세로 독립 비율이 저장되지 않음");
+    Assert(restored.LayoutRatios[PaneLayout.ThreeRows].RowWeights is { Count: 3 } rowWeights
+        && Math.Abs(rowWeights[0] - 0.25) < 1e-8
+        && Math.Abs(rowWeights[1] - 0.35) < 1e-8
+        && Math.Abs(rowWeights[2] - 0.40) < 1e-8,
+        "다중 행 세로 분할 비율 JSON 왕복 저장 오류");
     Assert(restored.Panes.Count == 4 && restored.Panes[0].TabPaths.Count == 2
         && restored.Panes[0].ActiveTabIndex == 1, "패널별 탭 경로/활성 탭 복원 실패");
     Assert(restored.Panes[0].TabPaths[1] == Path.GetFullPath(sessionRoot),
@@ -530,16 +538,22 @@ try
         {
             [PaneLayout.TwoColumns] = new() { FirstColumn = 0.02, FirstRow = 0.99 },
             [PaneLayout.FourGrid] = new() { FirstColumn = double.NaN, FirstRow = double.PositiveInfinity },
+            [PaneLayout.ThreeRows] = new() { RowWeights = [double.NaN, 0.5, 0.5] },
+            [PaneLayout.FourRows] = new() { RowWeights = [0.2, 0.3, 0.5] }, // sum 1.0, valid count 3
             [(PaneLayout)999] = new() { FirstColumn = 0.7 }
         }
     });
-    Assert(sanitized.LayoutRatios.Count == 2, "지원하지 않는 레이아웃을 보존함");
+    Assert(sanitized.LayoutRatios.Count == 4, "지원하지 않는 레이아웃을 보존함");
     Assert(sanitized.LayoutRatios[PaneLayout.TwoColumns].FirstColumn == 0.1
         && sanitized.LayoutRatios[PaneLayout.TwoColumns].FirstRow == 0.9,
         "과도한 분할 비율 제한 실패");
     Assert(sanitized.LayoutRatios[PaneLayout.FourGrid].FirstColumn == 0.5
         && sanitized.LayoutRatios[PaneLayout.FourGrid].FirstRow == 0.5,
         "비정상 NaN/Infinity 분할 비율 처리 실패");
+    Assert(sanitized.LayoutRatios[PaneLayout.ThreeRows].RowWeights is null,
+        "비정상 RowWeights가 제거되지 않음");
+    Assert(sanitized.LayoutRatios[PaneLayout.FourRows].RowWeights is { Count: 3 },
+        "정상 RowWeights가 보존되지 않음");
 
     var unsafeWindow = WorkspaceSessionStore.Normalize(new WorkspaceSession
     {

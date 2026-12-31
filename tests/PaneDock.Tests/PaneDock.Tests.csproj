@@ -15,6 +15,8 @@
              Link="Everything64.dll" CopyToOutputDirectory="PreserveNewest" />
     <!-- Verify the actual Shell implementation without adding a WPF dependency to Core. -->
     <Compile Include="..\..\src\PaneDock.App\ShellFileOperation.cs" Link="ShellFileOperation.cs" />
+    <Compile Include="..\..\src\PaneDock.App\ShellDragDropService.cs" Link="ShellDragDropService.cs" />
+    <Compile Include="..\..\src\PaneDock.App\ShellShortcutService.cs" Link="ShellShortcutService.cs" />
     <Compile Include="..\..\src\PaneDock.App\ShellContextMenuService.cs" Link="ShellContextMenuService.cs" />
     <Compile Include="..\..\src\PaneDock.App\Controls\ShellIconConverter.cs"
              Link="ShellIconConverter.cs" />
@@ -44,6 +46,8 @@
              Link="Resources\Icons.xaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\PaneDock.App\Controls\ExplorerPane.xaml"
           Link="Controls\ExplorerPane.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PaneDock.App\App.xaml"
+          Link="App.xaml" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="System.IO" />
   </ItemGroup>
 </Project>
