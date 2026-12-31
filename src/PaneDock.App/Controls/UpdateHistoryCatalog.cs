@@ -17,6 +17,8 @@ internal static class UpdateHistoryCatalog
 
     internal static IReadOnlyList<BuiltInReleaseEntry> Entries { get; } =
     [
+        new(new Version(1, 4, 3), "2026-12-31",
+            "• 날짜별 그룹 보기에서 파일 클릭 시 간헐적으로 체크박스처럼 누적 선택·해제되거나 더블클릭 시 이전 선택 항목이 실행되던 버그 수정(그룹 Expander Focusable 비활성화, 날짜별 보기 중 DataGrid VirtualizationMode.Standard 전환, 일반 좌클릭 단일 선택 및 더블클릭 클릭 대상 직접 실행 보장, 드래그 시작 전 마우스 캡처 정리)"),
         new(new Version(1, 4, 2), "2026-12-31",
             "• 세로 모니터용 '세로 3분할(3↕)'·'세로 4분할(4↕)' 레이아웃 추가(다중 분할선 드래그 및 행별 분할 비율 자동 저장/복원, 총 8가지 레이아웃 지원)\n" +
             "• 비-Git 폴더에서도 상단 'Git ▾' 메뉴로 원격 저장소 Clone(복제) 지원(TortoiseGit / Git CLI 대화상자·URL 기반 폴더명 자동 추천)\n" +

@@ -835,9 +835,16 @@ public partial class ExplorerPane : UserControl
         SessionChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private static void ApplyTabSort(ExplorerTab tab)
+    private void ApplyGroupedVirtualizationMode(bool grouped) =>
+        VirtualizingPanel.SetVirtualizationMode(
+            Files,
+            grouped ? VirtualizationMode.Standard : VirtualizationMode.Recycling);
+
+    private void ApplyTabSort(ExplorerTab tab)
     {
         var effectiveGroupByDate = tab.GroupByDate && !ExplorerLocations.IsThisPc(tab.Path);
+        if (ReferenceEquals(SelectedTab, tab))
+            ApplyGroupedVirtualizationMode(effectiveGroupByDate);
         ExplorerItemSort.Apply(tab.View, tab.SortColumn, tab.SortDescending, effectiveGroupByDate);
     }
 
@@ -1215,17 +1222,50 @@ public partial class ExplorerPane : UserControl
         _ = NavigateOrOpenUnlockedTabAsync(tab, tab.History[index], addHistory: false, historyIndex: index);
     }
 
+    private void SelectSingleEntry(ExplorerEntry entry)
+    {
+        if (IsThumbnailView)
+        {
+            Thumbnails.UnselectAll();
+            Thumbnails.SelectedItem = entry;
+            return;
+        }
+
+        Files.UnselectAllCells();
+        Files.UnselectAll();
+        Files.SelectedItem = entry;
+        Files.CurrentItem = entry;
+        if (Files.Columns.Count > 0)
+            Files.CurrentCell = new DataGridCellInfo(entry, Files.Columns[0]);
+    }
+
     private void Files_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject source
-            && FindEntryContainerItem(source) is null)
+        if (e.ChangedButton != MouseButton.Left)
             return;
-        OpenSelectedEntry();
+        if (e.OriginalSource is not DependencyObject source
+            || FindEntryContainerItem(source) is not { } clickedEntry)
+            return;
+
+        if (ActiveSelectedItems.Count != 1 || !Equals(ActiveSelectedItem, clickedEntry))
+            SelectSingleEntry(clickedEntry);
+
+        OpenEntry(clickedEntry);
+        e.Handled = true;
     }
 
     private void OpenSelectedEntry()
     {
-        if (SelectedTab is not { } tab || ActiveSelectedItem is not ExplorerEntry entry)
+        var entry = ActiveSelectedItem as ExplorerEntry
+            ?? ActiveSelectedItems.OfType<ExplorerEntry>().FirstOrDefault();
+        if (entry is null)
+            return;
+        OpenEntry(entry);
+    }
+
+    private void OpenEntry(ExplorerEntry entry)
+    {
+        if (SelectedTab is not { } tab)
             return;
 
         if (entry.IsDirectory)

@@ -23,6 +23,8 @@ public partial class ExplorerPane
     private MouseButton? _dragStartButton;
     private ExplorerEntry? _dragStartItem;
     private ExplorerEntry[]? _dragStartSelection;
+    private ExplorerEntry? _leftClickTargetEntry;
+    private bool _leftClickStartedDrag;
     private bool _suppressNextContextMenu;
     private bool _isRightButtonDrop;
 
@@ -35,20 +37,34 @@ public partial class ExplorerPane
         if (e.ChangedButton != button || e.OriginalSource is not DependencyObject origin)
             return;
 
-        if (FindEntryContainerItem(origin) is { } entry
-            && !entry.IsDrive && !ExplorerLocations.IsThisPc(entry.FullPath))
+        if (FindEntryContainerItem(origin) is { } entry)
         {
-            _dragStart = e.GetPosition(ActiveFileControl);
-            _dragStartButton = button;
-            _dragStartItem = entry;
-            // Capture before DataGrid processes MouseDown: clicking one of
-            // several selected rows can collapse the selection to that row.
-            // Ctrl/Shift clicks should retain their usual selection behavior.
-            var captureSelection = button == MouseButton.Right
-                ? ActiveSelectedItems.Contains(entry)
-                : Keyboard.Modifiers == ModifierKeys.None && ActiveSelectedItems.Contains(entry);
-            if (captureSelection)
-                _dragStartSelection = ActiveSelectedItems.OfType<ExplorerEntry>().ToArray();
+            if (button == MouseButton.Left && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                _leftClickTargetEntry = entry;
+                _leftClickStartedDrag = false;
+                if (SelectedTab?.GroupByDate == true && !ActiveSelectedItems.Contains(entry))
+                {
+                    if (!IsThumbnailView)
+                        Files.UnselectAllCells();
+                    ClearActiveSelection();
+                }
+            }
+
+            if (!entry.IsDrive && !ExplorerLocations.IsThisPc(entry.FullPath))
+            {
+                _dragStart = e.GetPosition(ActiveFileControl);
+                _dragStartButton = button;
+                _dragStartItem = entry;
+                // Capture before DataGrid processes MouseDown: clicking one of
+                // several selected rows can collapse the selection to that row.
+                // Ctrl/Shift clicks should retain their usual selection behavior.
+                var captureSelection = button == MouseButton.Right
+                    ? ActiveSelectedItems.Contains(entry)
+                    : Keyboard.Modifiers == ModifierKeys.None && ActiveSelectedItems.Contains(entry);
+                if (captureSelection)
+                    _dragStartSelection = ActiveSelectedItems.OfType<ExplorerEntry>().ToArray();
+            }
         }
     }
 
@@ -58,10 +74,28 @@ public partial class ExplorerPane
         _dragStartButton = null;
         _dragStartItem = null;
         _dragStartSelection = null;
+        _leftClickTargetEntry = null;
+        _leftClickStartedDrag = false;
     }
 
     private void Files_DragSourceMouseUp(object sender, MouseButtonEventArgs e)
-        => ClearFileDragTracking();
+    {
+        var clicked = _leftClickTargetEntry;
+        var didDrag = _leftClickStartedDrag;
+        ClearFileDragTracking();
+
+        if (e.ChangedButton == MouseButton.Left && !didDrag && clicked is not null
+            && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            var target = (e.OriginalSource is DependencyObject upSource
+                ? FindEntryContainerItem(upSource) : null) ?? clicked;
+            if (ActiveItems.Contains(target)
+                && (ActiveSelectedItems.Count != 1 || !Equals(ActiveSelectedItem, target)))
+            {
+                SelectSingleEntry(target);
+            }
+        }
+    }
 
     private void Files_DragSourceMouseMove(object sender, MouseEventArgs e)
     {
@@ -103,6 +137,10 @@ public partial class ExplorerPane
 
         if (button == MouseButton.Left)
         {
+            _leftClickStartedDrag = true;
+            if (sourceControl.IsMouseCaptured)
+                sourceControl.ReleaseMouseCapture();
+
             var files = new StringCollection();
             files.AddRange(paths);
             var data = new DataObject();
@@ -146,6 +184,9 @@ public partial class ExplorerPane
             }
             else
             {
+                if (sourceControl.IsMouseCaptured)
+                    sourceControl.ReleaseMouseCapture();
+
                 // Fallback when items span multiple Shell parent folders (e.g. search/virtual).
                 var files = new StringCollection();
                 files.AddRange(paths);

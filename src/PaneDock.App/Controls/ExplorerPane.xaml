@@ -248,7 +248,7 @@
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="GroupItem">
-                                            <Expander IsExpanded="True" BorderThickness="0" Background="Transparent">
+                                            <Expander IsExpanded="True" Focusable="False" BorderThickness="0" Background="Transparent">
                                                 <Expander.Template>
                                                     <ControlTemplate TargetType="Expander">
                                                         <DockPanel>
@@ -524,7 +524,7 @@
                                     <Setter Property="Template">
                                         <Setter.Value>
                                             <ControlTemplate TargetType="GroupItem">
-                                                <Expander IsExpanded="True" BorderThickness="0" Background="Transparent">
+                                                <Expander IsExpanded="True" Focusable="False" BorderThickness="0" Background="Transparent">
                                                     <Expander.Template>
                                                         <ControlTemplate TargetType="Expander">
                                                             <DockPanel>

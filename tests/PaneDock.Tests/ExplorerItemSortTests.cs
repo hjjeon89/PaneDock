@@ -305,6 +305,21 @@ public sealed class ExplorerItemSortTests
         });
     }
 
+    [TestMethod]
+    public void DateGrouping_GroupExpanderIsNotFocusableInBothViews()
+    {
+        var xamlPath = Path.Combine(AppContext.BaseDirectory, "Controls", "ExplorerPane.xaml");
+        var doc = XDocument.Load(xamlPath);
+        XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var expanders = doc.Descendants(wpf + "GroupStyle").Descendants(wpf + "Expander").ToList();
+        Assert.AreEqual(2, expanders.Count, "Both DataGrid and ListBox GroupStyles must define an Expander.");
+        foreach (var expander in expanders)
+        {
+            Assert.AreEqual("False", expander.Attribute("Focusable")?.Value,
+                "Group Expander must set Focusable=\"False\" so group headers never steal selection anchors.");
+        }
+    }
+
     private static ExplorerEntry EntryAt(string name, bool directory, DateTime modifiedAt) =>
         new(name, name, directory ? "" : ".txt", directory ? null : 10, modifiedAt, directory);
 

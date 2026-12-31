@@ -1,6 +1,6 @@
 # PaneDock
 
-> **최신 버전: V1.4.2** (2026-12-31) · Windows 10/11 x64 · C# / WPF / .NET 10
+> **최신 버전: V1.4.3** (2026-12-31) · Windows 10/11 x64 · C# / WPF / .NET 10
 
 **Fast Multi-Pane File Manager** — C# / WPF / .NET 10 기반 Windows 파일 관리자입니다.
 
@@ -15,7 +15,7 @@ Windows 11 스타일의 한 화면에서 1~4개 파일 탐색 패널을 자유�
 
 ### 1. 설치 파일로 바로 설치하기 (권장)
 
-1. [GitHub Releases](https://github.com/hjjeon89/PaneDock/releases)에서 최신 `PaneDock-Setup-V1.4.2.exe`를 내려받아 실행합니다.
+1. [GitHub Releases](https://github.com/hjjeon89/PaneDock/releases)에서 최신 `PaneDock-Setup-V1.4.3.exe`를 내려받아 실행합니다.
 2. 메뉴에서 원하는 작업을 선택합니다(콘솔에서 `install` / `modify` / `uninstall` 인자 직접 전달 가능).
    - **1. Install**: `%LOCALAPPDATA%\Programs\PaneDock`에 설치하고 시작 메뉴 바로가기·Windows 앱 목록에 등록합니다.
      대상 PC에 일반 버전 **Everything**이 없으면 내장된 공식 설치 파일로 함께 설치하고 백그라운드로 실행합니다.
@@ -61,7 +61,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | P1 | 완료 | **REL-03 설치·안내 개선 (V1.1~V1.2)** | Everything 미설치 PC 자동 설치, 실행 중 자동 종료·재실행, 잠긴 루트 제자리 교체, 주요 기능 안내 창, GitHub 새 버전·최근 변경 내용 확인 |
 | P1 | 완료 | **UX-01 편의 기능 확장 (V1.3)** | 즐겨찾기(`Ctrl+B`/`Ctrl+Shift+B`/`Ctrl+1–9`, 최대 9개), 패널 지정 경로 보내기(`Ctrl+M`)·두 패널 폴더 비교(`F8`), 검색 결과 `Ctrl+C`/경로 복사/우클릭·Shell 메뉴 구현·검증 완료 |
 | P1 | 완료 | **UX-02 UI·탐색·유틸리티 확장 (V1.4.0)** | 멀티컬러 벡터 아이콘, 반응형 툴바·레이아웃 콤보박스, 다운로드 바로가기, 날짜별 보기, 썸네일 보기, 상시 숨김 표시(`Ctrl+H`), ZIP 압축/해제·미리보기, 용량 막대 시각화, 중복 파일 찾기, 내용 검색(`Ctrl+Shift+F`), 일괄 변경·미리보기 고도화 완료 |
-| P1 | 완료 | **UX-03 드래그·검색·세로 레이아웃·Git Clone·공유 트리·자동 실행 확장 (V1.4.1~V1.4.2)** | 우클릭 드래그 앤 드롭(복사·이동·바로 가기 만들기), Everything·직접 검색·폴더 필터 와일드카드 검색, 세로 3·4분할 레이아웃(다중 행 비율 저장), 레이아웃 콤보박스 단일화·안정화, 비-Git 폴더 `git clone`, 좌측 단일 공유 폴더 트리(활성 패널·로컬 Git 저장소 루트 배지), 폴더 트리·미리보기 열림 상태/너비 자동 저장·복원, `⚙` 환경 설정(Windows 시작 시 자동 실행) 및 실행 시 새 버전 업데이트 확인 팝업 완료 |
+| P1 | 완료 | **UX-03 드래그·검색·세로 레이아웃·Git Clone·공유 트리·자동 실행 확장 (V1.4.1~V1.4.3)** | 우클릭 드래그 앤 드롭(복사·이동·바로 가기 만들기), Everything·직접 검색·폴더 필터 와일드카드 검색, 세로 3·4분할 레이아웃(다중 행 비율 저장), 레이아웃 콤보박스 단일화·안정화, 비-Git 폴더 `git clone`, 좌측 단일 공유 폴더 트리(활성 패널·로컬 Git 저장소 루트 배지), 폴더 트리·미리보기 열림 상태/너비 자동 저장·복원, `⚙` 환경 설정(Windows 시작 시 자동 실행), 실행 시 새 버전 업데이트 확인 팝업 및 날짜별 보기 단일 선택·더블클릭 안정화 완료 |
 
 설계 문서, 진행 이력과 화면 자료는 로컬 Obsidian 보관소의
 `D:\_work\_brain\prj.PaneDock`에서 관리합니다.
@@ -207,6 +207,8 @@ PaneDock와 함께 배포합니다. MIT 라이선스 및 관련 저작권 고지
 외부 프로그램이 동일 시점에 파일을 수정하는 환경에서는 별도 백업이 권장됩니다.
 
 ### 검증 현황
+
+- 2026-12-31 **V1.4.3 날짜별 그룹 보기 선택·더블클릭 버그 수정**: 날짜별 그룹 보기에서 간헐적으로 파일이 체크박스처럼 누적 선택·해제되거나 더블클릭 시 다른 항목이 열리던 문제를 해결. `DataGrid`/`ListBox` `GroupStyle`의 `<Expander>`에 `Focusable="False"`를 적용하고, 날짜별 보기 활성 중 `DataGrid`의 `VirtualizationMode`를 `Standard`로 전환(해제 시 `Recycling` 복원), `DragDrop.DoDragDrop` 직전 마우스 캡처 해제, 일반 좌클릭 단일 선택 보정 및 `Files_MouseDoubleClick` 클릭 대상(`FindEntryContainerItem`) 직접 실행을 구현하고 회귀 테스트(`DateGrouping_GroupExpanderIsNotFocusableInBothViews`)를 추가. **MSTest 160/160 통과** 및 WPF STA 검증 완료.
 
 - 2026-12-31 **V1.4.2 세로 3·4분할 레이아웃 · Git Clone · 좌측 공유 폴더 트리(Git 배지) · 작업공간/사이드바 유지 · Windows 자동 실행**: 세로 모니터 환경을 위한 `ThreeRows`(3↕ 3분할(세로))·`FourRows`(4↕ 4분할(세로)) 레이아웃, 다중 `GridSplitter`(`PreviousAndNext`), 행별 분할 비율(`PaneSplitRatios.RowWeights`) 저장·정규화 및 전용 벡터 아이콘(`IconLayoutThreeRows`/`IconLayoutFourRows`)을 추가. 비-Git 폴더에서도 상단 `Git ▾` 메뉴로 원격 저장소를 내려받을 수 있는 `Clone (저장소 복제)`(TortoiseGit `/command:clone` 및 Git CLI 대화상자·URL 폴더명 자동 추천)를 추가하고, 패널별 폴더 트리를 좌측 단일 공유 폴더 트리(`SharedFolderTree` · 활성 `PANE 1~4` 배지·연동 경로 pill·`GitStatusService.IsLocalRepositoryRoot` 기반 비-검정 오렌지/멀티컬러 Git 저장소 루트 배지·새로 고침·커스텀 셰브론/아이콘·`F6` 전환·드래그 앤 드롭)로 통합. 또한 `WorkspaceSession`/`WorkspaceSessionStore`에 `IsFolderTreeVisible`·`FolderTreeWidth`·`IsPreviewVisible`·`PreviewWidth`·`SkippedUpdateVersion` 저장·복원과 `Application.SessionEnding` 저장을 추가하고, `StartupRegistrationService`·`WindowsStartupRegistration`·우측 상단 `SettingsPopup`(Windows 시작 시 자동 실행) 및 `install-files.ps1` 제거 시 자동 실행 정리, 그리고 실행 시 새 버전이 있으면 `UpdatePromptWindow`로 업데이트 여부를 물어보고 GitHub HTTPS 설치 파일 검증(`IsTrustedInstallerDownloadUrl` + PE `MZ` 헤더 확인) 후 `modify` 모드로 자동 업데이트·재실행하는 기능까지 구현. 상단 레이아웃 선택 `LayoutComboBox`(고정 너비 144) 단일화 및 `ComboBoxItem` `ContentPresenter` `HorizontalContentAlignment="Left"`로 드롭다운 무한 확장 루프를 해결하고 `RootLayoutGrid`·`ExplorerPane` 24px 히스테리시스 반응형 툴바 적용. **MSTest 159/159 통과** 및 WPF STA 검증 완료.
 
@@ -390,7 +392,7 @@ PaneDock는 **`MAJOR.MINOR.FIX`** 3단계 버전 규칙을 따르며, [PaneDock.
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Installer.Tests.ps1
 ```
 
-버전이 `1.4.2`이면 `build\Installer\PaneDock-Setup-V1.4.2.exe`가 생성됩니다. (`build-installer`는 최초 실행 시 `build\Cache`에 공식 Everything 설치 파일을 내려받아 SHA-256 검증 후 내장합니다.)
+버전이 `1.4.3`이면 `build\Installer\PaneDock-Setup-V1.4.3.exe`가 생성됩니다. (`build-installer`는 최초 실행 시 `build\Cache`에 공식 Everything 설치 파일을 내려받아 SHA-256 검증 후 내장합니다.)
 받는 PC에서는 이 파일 하나로 .NET SDK 설치나 외부 다운로드 없이 PaneDock와 Everything을 함께 설치할 수 있습니다.
 
 - **Install**은 현재 사용자 계정에 새로 설치합니다. 기본 경로는 `%LOCALAPPDATA%\Programs\PaneDock`입니다.
@@ -401,8 +403,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Installer.Tests.ps1
 - **Uninstall**은 PaneDock 관리 파일과 바로가기를 제거하고 사용자 설정, 비관리 파일 및 별도 설치된 Everything은 보존합니다.
   Windows에 등록된 이후에는 **설정 → 앱 → 설치된 앱** 또는 **제어판 → 프로그램 및 기능**에서도 제거할 수 있습니다.
 
-콘솔에서 실행할 때는 `PaneDock-Setup-V1.4.2.exe install`, `PaneDock-Setup-V1.4.2.exe modify`,
-`PaneDock-Setup-V1.4.2.exe uninstall`로 메뉴를 바로 선택할 수 있습니다. 명령 뒤에
+콘솔에서 실행할 때는 `PaneDock-Setup-V1.4.3.exe install`, `PaneDock-Setup-V1.4.3.exe modify`,
+`PaneDock-Setup-V1.4.3.exe uninstall`로 메뉴를 바로 선택할 수 있습니다. 명령 뒤에
 `--what-if`를 붙이면 변경 내용을 미리 볼 수 있습니다.
 
 ### 소스에서 빌드, 설치 또는 제거
